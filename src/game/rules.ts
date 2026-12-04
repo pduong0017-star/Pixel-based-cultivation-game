@@ -7,12 +7,207 @@ import type {
   QuestProgress,
   RealmConfig,
   SavedMmorpgData,
+  SectId,
   ShopUpgradeView,
   SkillId,
   UpgradeId,
   UpgradeLevels,
   Vec2,
 } from './types';
+
+export interface SectSkillMeta {
+  name: string;
+  shortName: string;
+  description: string;
+  mpCost: number;
+  cooldown: number;
+  unlockRealm: string;
+  isUltimate?: boolean;
+}
+
+export interface SectConfig {
+  id: SectId;
+  name: string;
+  shortName: string;
+  archetypeTag: string;
+  summary: string;
+  accentHex: string;
+  secondaryHex: string;
+  basicAttackName: string;
+  basicAttackShort: string;
+  basicAttackDesc: string;
+  hpMult: number;
+  mpMult: number;
+  attackMult: number;
+  critBonus: number;
+  skills: Record<SkillId, SectSkillMeta>;
+}
+
+export const SECT_LIST: SectId[] = ['sword', 'thunder', 'blade'];
+
+export const SECT_CONFIGS: Record<SectId, SectConfig> = {
+  sword: {
+    id: 'sword',
+    name: 'Thanh Vân Kiếm Tông',
+    shortName: 'Kiếm Tu',
+    archetypeTag: 'Linh Hoạt · Cân Bằng',
+    summary: 'Áo bào trắng ngọc, ngự phi kiếm bay quanh lưng. Công thủ toàn diện, thân pháp phiêu dật.',
+    accentHex: '#2dd4bf',
+    secondaryHex: '#facc15',
+    basicAttackName: 'Thanh Vân Tam Kiếm',
+    basicAttackShort: 'Kiếm Trảm',
+    basicAttackDesc: '3 đòn kiếm khí liên hoàn sắc bén, đòn thứ 3 phóng kiếm quang tầm trung.',
+    hpMult: 1.0,
+    mpMult: 1.0,
+    attackMult: 1.0,
+    critBonus: 0.04,
+    skills: {
+      swords: {
+        name: 'Ngự Kiếm Truy Hồn',
+        shortName: 'Ngự Kiếm',
+        description: 'Phóng phi kiếm tự truy kích mục tiêu quanh thân.',
+        mpCost: 18,
+        cooldown: 3.0,
+        unlockRealm: 'Luyện Khí',
+      },
+      sword_rain: {
+        name: 'Vạn Kiếm Quy Tông',
+        shortName: 'Vạn Kiếm',
+        description: 'Triệu hồi mưa phi kiếm trút xuống vùng mục tiêu.',
+        mpCost: 28,
+        cooldown: 5.5,
+        unlockRealm: 'Trúc Cơ',
+      },
+      thunder_chain: {
+        name: 'Lôi Độn Kiếm Quyết',
+        shortName: 'Lôi Độn',
+        description: 'Gọi thanh lôi kiếm chớp giật lan tỏa sang nhiều mục tiêu.',
+        mpCost: 24,
+        cooldown: 6.2,
+        unlockRealm: 'Luyện Khí',
+      },
+      taiji_domain: {
+        name: 'Kiếm Vực Thái Cực',
+        shortName: 'Kiếm Vực',
+        description: 'Mở Thái Cực Kiếm Trận 6 giây, liên tục giáng mưa kiếm xuống kẻ địch.',
+        mpCost: 0,
+        cooldown: 1.0,
+        unlockRealm: 'Kim Đan',
+        isUltimate: true,
+      },
+    },
+  },
+  thunder: {
+    id: 'thunder',
+    name: 'Cửu Tiêu Lôi Điện',
+    shortName: 'Lôi Tu',
+    archetypeTag: 'Tầm Xa · Khống Chế Diện Rộng',
+    summary: 'Áo bào tím vàng, 3 Lôi Châu lách tách điện quang sau lưng. Giật sét lan rộng cực mạnh.',
+    accentHex: '#a855f7',
+    secondaryHex: '#facc15',
+    basicAttackName: 'Cửu Tiêu Lôi Tiễn',
+    basicAttackShort: 'Lôi Tiễn',
+    basicAttackDesc: 'Bắn tia sét tầm xa; đòn thứ 3 giật Lôi Xích nhảy giữa 3 mục tiêu.',
+    hpMult: 0.94,
+    mpMult: 1.15,
+    attackMult: 1.05,
+    critBonus: 0.03,
+    skills: {
+      swords: {
+        name: 'Lôi Cầu Truy Kích',
+        shortName: 'Lôi Cầu',
+        description: 'Phóng loạt cầu sét truy đuổi mục tiêu rồi nổ điện diện rộng.',
+        mpCost: 18,
+        cooldown: 3.2,
+        unlockRealm: 'Luyện Khí',
+      },
+      sword_rain: {
+        name: 'Cửu Thiên Thần Lôi',
+        shortName: 'Thần Lôi',
+        description: 'Gọi cột sét tím khổng lồ giáng thẳng từ trời xuống hủy diệt mục tiêu.',
+        mpCost: 28,
+        cooldown: 5.4,
+        unlockRealm: 'Trúc Cơ',
+      },
+      thunder_chain: {
+        name: 'Lôi Quang Độn',
+        shortName: 'Lôi Độn',
+        description: 'Hóa tia chớp lướt xuyên qua kẻ địch, để lại vệt điện gây sát thương.',
+        mpCost: 22,
+        cooldown: 5.5,
+        unlockRealm: 'Luyện Khí',
+      },
+      taiji_domain: {
+        name: 'Lôi Trì Lãnh Địa',
+        shortName: 'Lôi Trì',
+        description: 'Trải trận pháp Lôi Trì tím 6 giây, liên tục giáng thiên lôi trúng kẻ địch.',
+        mpCost: 0,
+        cooldown: 1.0,
+        unlockRealm: 'Kim Đan',
+        isUltimate: true,
+      },
+    },
+  },
+  blade: {
+    id: 'blade',
+    name: 'Huyết Sát Đao Môn',
+    shortName: 'Đao Tu',
+    archetypeTag: 'Cận Chiến · Sát Thương Lớn · Trâu Bò',
+    summary: 'Áo bào đỏ đen uy mãnh, vác Thanh Đại Đao rực lửa. Chém rộng, hút huyết và khiên bá thể.',
+    accentHex: '#ef4444',
+    secondaryHex: '#fb923c',
+    basicAttackName: 'Huyết Sát Cuồng Đao',
+    basicAttackShort: 'Cuồng Đao',
+    basicAttackDesc: 'Chém vòng cung lửa cực rộng; đòn thứ 3 đập đất chấn sóng & hồi nhẹ Sinh Lực.',
+    hpMult: 1.2,
+    mpMult: 0.96,
+    attackMult: 1.12,
+    critBonus: 0.02,
+    skills: {
+      swords: {
+        name: 'Liệt Hỏa Đao Mang',
+        shortName: 'Đao Mang',
+        description: 'Phóng sóng đao lửa hình trăng khuyết xuyên qua toàn bộ kẻ địch phía trước.',
+        mpCost: 18,
+        cooldown: 3.1,
+        unlockRealm: 'Luyện Khí',
+      },
+      sword_rain: {
+        name: 'Toàn Phong Hỏa Đao',
+        shortName: 'Hỏa Đao',
+        description: 'Xoay người tạo lốc đao lửa 1.5s, hút nhẹ quái xung quanh và chém liên tục.',
+        mpCost: 26,
+        cooldown: 5.8,
+        unlockRealm: 'Trúc Cơ',
+      },
+      thunder_chain: {
+        name: 'Bá Thể Xung Phong',
+        shortName: 'Bá Thể',
+        description: 'Lao mạnh hất văng kẻ địch, đồng thời kích hoạt Khiên Hộ Thể hấp thụ sát thương.',
+        mpCost: 22,
+        cooldown: 6.0,
+        unlockRealm: 'Luyện Khí',
+      },
+      taiji_domain: {
+        name: 'Huyết Ma Lãnh Địa',
+        shortName: 'Huyết Ma',
+        description: 'Mở địa ngục lửa đỏ 6 giây, tăng mạnh tốc đánh và mỗi nhát chém nổ sóng lửa.',
+        mpCost: 0,
+        cooldown: 1.0,
+        unlockRealm: 'Kim Đan',
+        isUltimate: true,
+      },
+    },
+  },
+};
+
+export function getSectConfig(sectId: SectId): SectConfig {
+  return SECT_CONFIGS[sectId] ?? SECT_CONFIGS.sword;
+}
+
+export function getSectSkillMeta(sectId: SectId, skillId: SkillId): SectSkillMeta {
+  return getSectConfig(sectId).skills[skillId];
+}
 
 export const BASE_MAX_HP = 180;
 export const BASE_MAX_MP = 120;
@@ -54,7 +249,7 @@ export const REALMS: RealmConfig[] = [
     auraPrimary: '#5eead4',
     auraSecondary: '#fef08a',
     orbitingSwords: 1,
-    unlockSummary: 'Khởi đầu kiếm đạo · Ngự Kiếm Truy Hồn & Lôi Độn',
+    unlockSummary: 'Khởi đầu tiên lộ · Mở khóa Chiêu 1 & Chiêu 3 môn phái',
   },
   {
     level: 1,
@@ -67,7 +262,7 @@ export const REALMS: RealmConfig[] = [
     auraPrimary: '#38bdf8',
     auraSecondary: '#e0f2fe',
     orbitingSwords: 2,
-    unlockSummary: 'Mở khóa Vạn Kiếm Quy Tông & +1 Phi Kiếm hộ thể!',
+    unlockSummary: 'Mở khóa Chiêu 2 Môn Phái & tăng cường Pháp Bảo hộ thể!',
   },
   {
     level: 2,
@@ -80,7 +275,7 @@ export const REALMS: RealmConfig[] = [
     auraPrimary: '#facc15',
     auraSecondary: '#fef9c3',
     orbitingSwords: 3,
-    unlockSummary: 'Mở khóa Tuyệt Kỹ Thái Cực Kiếm Vực & +1 Phi Kiếm!',
+    unlockSummary: 'Mở khóa Tuyệt Kỹ Lãnh Địa Môn Phái & hào quang Kim Đan!',
   },
   {
     level: 3,
@@ -93,7 +288,7 @@ export const REALMS: RealmConfig[] = [
     auraPrimary: '#c084fc',
     auraSecondary: '#fde047',
     orbitingSwords: 4,
-    unlockSummary: 'Nguyên Anh xuất khiếu · Hào quang Tử Kim & 4 Phi Kiếm!',
+    unlockSummary: 'Nguyên Anh xuất khiếu · Hào quang Tử Kim & uy lực tăng vọt!',
   },
   {
     level: 4,
@@ -106,7 +301,7 @@ export const REALMS: RealmConfig[] = [
     auraPrimary: '#fb7185',
     auraSecondary: '#fef08a',
     orbitingSwords: 5,
-    unlockSummary: 'Đỉnh phong Kiếm Đạo · Ngũ Kiếm Hộ Thể!',
+    unlockSummary: 'Đỉnh phong Tu Tiên · Pháp Bảo Viên Mãn!',
   },
 ];
 
@@ -137,14 +332,22 @@ export function getUpgradeCost(id: UpgradeId, currentLevel: number): number {
   return Math.round(base * Math.pow(1.55, currentLevel));
 }
 
-export function getDerivedPlayerStats(realmLevel: number, upgrades: UpgradeLevels) {
+export function getDerivedPlayerStats(
+  realmLevel: number,
+  upgrades: UpgradeLevels,
+  sectId: SectId = 'sword'
+) {
   const realm = getRealmConfig(realmLevel);
-  const maxHp = BASE_MAX_HP + realm.maxHpBonus + upgrades.jade_body * 35;
-  const maxMp = BASE_MAX_MP + realm.maxMpBonus + upgrades.qi_meridian * 15;
-  const attackMult = 1 + realm.attackBonusMult + upgrades.flying_sword * 0.16;
+  const sect = getSectConfig(sectId);
+  const maxHp = Math.round((BASE_MAX_HP + realm.maxHpBonus + upgrades.jade_body * 35) * sect.hpMult);
+  const maxMp = Math.round((BASE_MAX_MP + realm.maxMpBonus + upgrades.qi_meridian * 15) * sect.mpMult);
+  const attackMult = (1 + realm.attackBonusMult + upgrades.flying_sword * 0.16) * sect.attackMult;
   const mpRegenPerSec = BASE_MP_REGEN * (1 + upgrades.qi_meridian * 0.18);
   const meditateTuViPerSec = BASE_MEDITATE_TUVI_PER_SEC * (1 + upgrades.qi_meridian * 0.22);
-  const critChance = Math.min(0.45, 0.12 + upgrades.flying_sword * 0.04 + realmLevel * 0.03);
+  const critChance = Math.min(
+    0.5,
+    0.1 + sect.critBonus + upgrades.flying_sword * 0.04 + realmLevel * 0.03
+  );
   return {
     maxHp,
     maxMp,
@@ -571,10 +774,61 @@ export function mapPointerDeltaToLocal(
   return { x: dy, y: dx === 0 ? 0 : -dx };
 }
 
+export interface NameplateBoxInput {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height?: number;
+}
+
+/**
+ * Resolves overlapping overhead nameplates by gently lifting colliding labels upward
+ * so adjacent NPCs, bots, and the player never render unreadable stacked text.
+ */
+export function resolveNameplateOffsets(items: NameplateBoxInput[]): Map<string, number> {
+  const result = new Map<string, number>();
+  if (items.length === 0) return result;
+
+  // Place lower-screen (foreground) labels first so background labels lift neatly above them
+  const ordered = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
+  const placed: Array<{ x: number; y: number; halfW: number; h: number }> = [];
+
+  for (let i = 0; i < ordered.length; i++) {
+    const item = ordered[i];
+    const halfW = item.width * 0.5 + 3;
+    const h = item.height ?? 14;
+    let adjustedY = item.y;
+    let attempts = 0;
+
+    while (attempts < 6) {
+      let collided = false;
+      for (let j = 0; j < placed.length; j++) {
+        const other = placed[j];
+        const overlapX = Math.abs(item.x - other.x) < halfW + other.halfW;
+        const overlapY = Math.abs(adjustedY - other.y) < (h + other.h) * 0.5 + 1;
+        if (overlapX && overlapY) {
+          adjustedY = other.y - (h + other.h) * 0.5 - 2;
+          collided = true;
+          break;
+        }
+      }
+      if (!collided) break;
+      attempts++;
+    }
+
+    placed.push({ x: item.x, y: adjustedY, halfW, h });
+    result.set(item.id, adjustedY);
+  }
+
+  return result;
+}
+
 const SAVE_KEY = 'kiem_dao_mmorpg_topdown_v1';
 
-export function createDefaultSave(): SavedMmorpgData {
+export function createDefaultSave(sectId: SectId = 'sword'): SavedMmorpgData {
   return {
+    sectId,
     realmLevel: 0,
     tuVi: 0,
     spiritStones: 30,
@@ -593,8 +847,11 @@ export function loadSavedProgress(): SavedMmorpgData | null {
     const raw = window.localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedMmorpgData>;
-    const def = createDefaultSave();
+    const validSect: SectId =
+      parsed.sectId === 'thunder' || parsed.sectId === 'blade' ? parsed.sectId : 'sword';
+    const def = createDefaultSave(validSect);
     return {
+      sectId: validSect,
       realmLevel: typeof parsed.realmLevel === 'number' ? Math.max(0, Math.min(4, parsed.realmLevel)) : def.realmLevel,
       tuVi: typeof parsed.tuVi === 'number' ? Math.max(0, parsed.tuVi) : def.tuVi,
       spiritStones: typeof parsed.spiritStones === 'number' ? Math.max(0, parsed.spiritStones) : def.spiritStones,

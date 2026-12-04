@@ -75,12 +75,26 @@ export const GameHud: React.FC<GameHudProps> = ({
         <div className="flex flex-col gap-1.5">
           <div className="pointer-events-auto w-[198px] sm:w-[244px] p-1.5 sm:p-2 rounded-md bg-[#060c18]/84 border border-amber-400/40">
             <div className="flex items-center justify-between gap-1 text-[10px] sm:text-xs mb-1">
-              <span
-                data-testid="hud-realm"
-                className="font-display font-bold text-amber-200 truncate"
-              >
-                {hud.realmName}
-              </span>
+              <div className="flex items-center gap-1 min-w-0">
+                <span
+                  data-testid="hud-realm"
+                  className="font-display font-bold text-amber-200 truncate"
+                >
+                  {hud.realmName}
+                </span>
+                <span
+                  data-testid="hud-sect"
+                  className={`px-1 py-[0.5px] rounded text-[8px] font-bold shrink-0 ${
+                    hud.sectId === 'thunder'
+                      ? 'bg-violet-950/90 text-violet-200 border border-violet-400/45'
+                      : hud.sectId === 'blade'
+                        ? 'bg-rose-950/90 text-rose-200 border border-rose-400/45'
+                        : 'bg-teal-950/90 text-teal-200 border border-teal-400/45'
+                  }`}
+                >
+                  {hud.sectShortName}
+                </span>
+              </div>
               <span
                 data-testid="hud-stones"
                 className="flex items-center gap-0.5 font-mono font-bold text-amber-300 tabular-nums shrink-0"
@@ -90,14 +104,23 @@ export const GameHud: React.FC<GameHudProps> = ({
               </span>
             </div>
 
-            {/* HP */}
+            {/* HP + Qi Shield Overlay */}
             <div className="relative h-2.5 rounded-sm bg-[#1b0b12] border border-rose-500/40 overflow-hidden mb-1">
               <div
                 className="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-600 to-rose-400"
                 style={{ width: `${hpPct}%` }}
               />
+              {hud.shieldHp > 0 && (
+                <div
+                  className="absolute inset-y-0 left-0 bg-amber-400/65 border-r border-amber-200"
+                  style={{
+                    width: `${Math.min(100, (hud.shieldHp / Math.max(1, hud.maxHp)) * 100)}%`,
+                  }}
+                />
+              )}
               <span className="absolute inset-0 flex items-center justify-center font-mono text-[8px] font-bold text-white leading-none tabular-nums">
                 HP {hud.hp}/{hud.maxHp}
+                {hud.shieldHp > 0 ? ` (+${hud.shieldHp})` : ''}
               </span>
             </div>
 

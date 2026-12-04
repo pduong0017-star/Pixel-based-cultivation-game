@@ -4,12 +4,13 @@ import { GameHud } from './components/GameHud';
 import { GameModals } from './components/GameModals';
 import { LinhChuTransition } from './components/LinhChuTransition';
 import { NpcModal } from './components/NpcModal';
+import { SectSelectModal } from './components/SectSelectModal';
 import { TitleScreen } from './components/TitleScreen';
 import { VirtualJoystick } from './components/VirtualJoystick';
 import { WorldMapModal } from './components/WorldMapModal';
 import { TopDownXianxiaEngine } from './game/engine';
 import { shouldApplyLandscapeRotation } from './game/rules';
-import type { HudSnapshot, PlayableZoneId, SkillId, UpgradeId } from './game/types';
+import type { HudSnapshot, PlayableZoneId, SectId, SkillId, UpgradeId } from './game/types';
 import { getZoneConfig } from './game/zoneConfig';
 
 const LANDSCAPE_PREF_KEY = 'kiem_dao_force_landscape_v1';
@@ -183,6 +184,13 @@ export default function App() {
     }
     engineRef.current?.startGame(fresh);
   };
+  const handleStartWithSect = (sectId: SectId) => {
+    if (forceLandscape && viewport.height > viewport.width) {
+      void tryLockHardwareLandscape();
+    }
+    engineRef.current?.startWithSect(sectId);
+  };
+  const handleSwitchSect = (sectId: SectId) => engineRef.current?.switchSect(sectId);
   const handleRevive = () => engineRef.current?.reviveAtTown();
   const handlePause = () => engineRef.current?.pauseGame();
   const handleResume = () => engineRef.current?.resumeGame();
@@ -245,8 +253,17 @@ export default function App() {
           />
         )}
 
+        {/* Sect Selection Modal (Kiếm Tu / Lôi Tu / Đao Tu) */}
+        {hud && hud.phase === 'sect_select' && (
+          <SectSelectModal
+            initialSect={hud.sectId}
+            onConfirm={handleStartWithSect}
+            onBack={handleReturnToTitle}
+          />
+        )}
+
         {/* Landscape MMORPG HUD (Top-Left Vitals+Chat, Top-Center Boss, Top-Right Minimap+WorldMap+PvP) */}
-        {hud && hud.phase !== 'title' && (
+        {hud && hud.phase !== 'title' && hud.phase !== 'sect_select' && (
           <GameHud
             hud={hud}
             forceLandscape={forceLandscape}
@@ -288,7 +305,7 @@ export default function App() {
           </div>
         )}
 
-        {/* NPC Dialog (Trưởng Lão Quests / Linh Dược Tiên Cô Shop & Upgrades) */}
+        {/* NPC Dialog (Trưởng Lão Quests / Linh Dược Tiên Cô Shop / Chưởng Môn Truyền Công) */}
         {hud && hud.phase === 'npc' && (
           <NpcModal
             hud={hud}
@@ -296,6 +313,7 @@ export default function App() {
             onClaimQuest={handleClaimQuest}
             onBuyUpgrade={handleBuyUpgrade}
             onBuyPill={handleBuyPill}
+            onSwitchSect={handleSwitchSect}
           />
         )}
 

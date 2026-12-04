@@ -5,20 +5,26 @@ import {
   canAttackRemotePlayer,
   canBreakthrough,
   computeHazardEvadeVector,
+  createDefaultSave,
   createInitialQuests,
   findAutoAimTarget,
   getDerivedPlayerStats,
   getEnemyArchetype,
   getEnemyStats,
+  getSectConfig,
+  getSectSkillMeta,
   getUpgradeCost,
   isPointInTelegraph,
   isSkillUnlocked,
   mapPointerDeltaToLocal,
   normalizeVector,
+  resolveNameplateOffsets,
+  SECT_LIST,
   shouldApplyLandscapeRotation,
   sortByDepthY,
   vectorToDirection4,
 } from './rules';
+import { AmbientWildlifeManager } from './wildlife';
 import {
   BOSS_ALTAR_CENTER,
   getRegionAt,
@@ -160,10 +166,15 @@ test('cultivation breakthroughs, skill unlocks, upgrades, quests, and PvP safe-z
   assert.equal(quests.find((q) => q.id === 'q_meditate')?.claimed, true);
 });
 
-test('NetworkManager simulates 6 online players, reacts to World Boss, syncs World Chat, and switches zones cleanly', () => {
+test('NetworkManager simulates 7 multi-sect online players, reacts to World Boss, syncs World Chat, and switches zones cleanly', () => {
   const net = new NetworkManager();
   net.connect('local_player', 'Thanh Phong');
-  assert.equal(net.getRemotePlayers().length, 6);
+  const bots = net.getRemotePlayers();
+  assert.equal(bots.length, 7);
+  const sects = new Set(bots.map((b) => b.sectId));
+  assert.equal(sects.has('sword'), true);
+  assert.equal(sects.has('thunder'), true);
+  assert.equal(sects.has('blade'), true);
 
   const beforeChats = net.getChatMessages().length;
   net.sendChat('Thanh Phong', 'Luyện Khí', 'Đi săn Boss thôi!');
@@ -183,7 +194,7 @@ test('NetworkManager simulates 6 online players, reacts to World Boss, syncs Wor
 
   net.switchZone('huyen_bang_coc');
   const botsInIce = net.getRemotePlayers();
-  assert.equal(botsInIce.length, 6);
+  assert.equal(botsInIce.length, 7);
   assert.ok(
     botsInIce.every((b) => b.x > 0 && b.x < HUYEN_BANG_CONFIG.width && b.y > 0 && b.y < HUYEN_BANG_CONFIG.height),
     'all bots should reposition inside Huyền Băng Cốc bounds'
@@ -445,4 +456,92 @@ test('Boss red-telegraph hit geometry (circle, nova, line, cone) and bot auto-da
   assert.ok(movedDist > 60, 'bot should dash rapidly away from the red hazard');
   net.disconnect();
 });
+
+test('3 cultivation sects (Kiếm Tu, Lôi Tu, Đao Tu) define distinct stats, skills, saves, and renderer appearances', async () => {
+  const { getAppearanceForSect } = await import('./characterRenderer');
+
+  assert.equal(SECT_LIST.length, 3);
+  const sword = getSectConfig('sword');
+  const thunder = getSectConfig('thunder');
+  const blade = getSectConfig('blade');
+  assert.equal(sword.shortName, 'Kiếm Tu');
+  assert.equal(thunder.shortName, 'Lôi Tu');
+  assert.equal(blade.shortName, 'Đao Tu');
+
+  assert.notEqual(getSectSkillMeta('sword', 'taiji_domain').name, getSectSkillMeta('thunder', 'taiji_domain').name);
+  assert.notEqual(getSectSkillMeta('thunder', 'swords').name, getSectSkillMeta('blade', 'swords').name);
+
+  const emptyUp = { flying_sword: 0, qi_meridian: 0, jade_body: 0 };
+  const stSword = getDerivedPlayerStats(1, emptyUp, 'sword');
+  const stThunder = getDerivedPlayerStats(1, emptyUp, 'thunder');
+  const stBlade = getDerivedPlayerStats(1, emptyUp, 'blade');
+  assert.ok(stBlade.maxHp > stSword.maxHp, 'Đao Tu should have higher max HP');
+  assert.ok(stBlade.attackMult > stSword.attackMult, 'Đao Tu should have higher base attack multiplier');
+  assert.ok(stThunder.maxMp > stSword.maxMp, 'Lôi Tu should have higher max MP');
+
+  assert.equal(createDefaultSave('thunder').sectId, 'thunder');
+  assert.equal(createDefaultSave('blade').sectId, 'blade');
+
+  const appSword = getAppearanceForSect('sword', 1);
+  const appThunder = getAppearanceForSect('thunder', 1);
+  const appBlade = getAppearanceForSect('blade', 1);
+  assert.equal(appSword.weaponKind, 'jade_sword');
+  assert.equal(appThunder.weaponKind, 'thunder_focus');
+  assert.equal(appBlade.weaponKind, 'flame_greatsword');
+});
+
+test('living Xianxia world architecture, flora, Sect Master NPC, and ambient wildlife populate Zones 1 & 2', () => {
+  const z1 = getWorldMap('thanh_van_chau');
+  for (const kind of ['grand_hall', 'cottage_a', 'cottage_b', 'lakeside_pavilion', 'peach_tree', 'spirit_herb', 'wildflower_bush'] as const) {
+    assert.ok(z1.props.some((p) => p.kind === kind), `Zone 1 should contain ${kind}`);
+  }
+  assert.ok(
+    THANH_VAN_CONFIG.npcs.some((n) => n.role === 'sect_master'),
+    'Thanh Vân Trấn should include Chưởng Môn Truyền Công NPC'
+  );
+
+  const z2 = getWorldMap('huyen_bang_coc');
+  for (const kind of ['ice_palace', 'snow_tent', 'frozen_gate', 'snow_lotus'] as const) {
+    assert.ok(z2.props.some((p) => p.kind === kind), `Zone 2 should contain ${kind}`);
+  }
+  const fGate = z2.props.find((p) => p.kind === 'frozen_gate')!;
+  const thruGate = resolvePropCollisions(fGate.x, fGate.y, 14, z2.props);
+  assert.equal(Math.round(thruGate.x), Math.round(fGate.x), 'frozen_gate center archway should be walkable');
+
+  const wildlife = new AmbientWildlifeManager('thanh_van_chau');
+  const z1Kinds = new Set(wildlife.critters.map((c) => c.kind));
+  assert.equal(z1Kinds.has('crane'), true);
+  assert.equal(z1Kinds.has('deer'), true);
+  assert.equal(z1Kinds.has('koi'), true);
+  assert.equal(z1Kinds.has('butterfly'), true);
+
+  // Spirit deer gently flees when player steps near
+  const deer = wildlife.critters.find((c) => c.kind === 'deer')!;
+  const deerStartX = deer.x;
+  const deerStartY = deer.y;
+  for (let i = 0; i < 15; i++) {
+    wildlife.update(0.05, deerStartX - 30, deerStartY, i * 0.05);
+  }
+  assert.ok(Math.hypot(deer.x - deerStartX, deer.y - deerStartY) > 10, 'spirit deer should gently flee when player approaches');
+
+  wildlife.loadZone('huyen_bang_coc');
+  const z2Kinds = new Set(wildlife.critters.map((c) => c.kind));
+  assert.equal(z2Kinds.has('snow_fox'), true);
+  assert.equal(z2Kinds.has('snow_owl'), true);
+});
+
+test('resolveNameplateOffsets separates overlapping nameplates without moving isolated labels', () => {
+  const res = resolveNameplateOffsets([
+    { id: 'player', x: 500, y: 404, width: 90, height: 15 },
+    { id: 'botA', x: 510, y: 400, width: 90, height: 15 },
+    { id: 'npcFar', x: 900, y: 400, width: 80, height: 15 },
+  ]);
+  const py = res.get('player')!;
+  const by = res.get('botA')!;
+  const ny = res.get('npcFar')!;
+  assert.equal(py, 404, 'foreground lower-screen nameplate stays anchored');
+  assert.ok(Math.abs(py - by) >= 15, 'overlapping nameplate should shift cleanly upward');
+  assert.equal(ny, 400, 'non-overlapping distant nameplate should not move');
+});
+
 

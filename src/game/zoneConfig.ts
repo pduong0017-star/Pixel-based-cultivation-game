@@ -271,24 +271,34 @@ export const THANH_VAN_CONFIG: PlayableZoneConfig = {
   bossAltarAccent: '#facc15',
   npcs: [
     {
+      id: 'npc_sect_master',
+      name: 'Chưởng Môn Truyền Công',
+      title: 'Đại Điện Tông Môn · Đổi Phái',
+      role: 'sect_master',
+      x: 2160,
+      y: 1924,
+      greeting:
+        'Tam Đại Tông Môn đồng nguyên nhất khí! Đạo hữu có thể tự do chuyển đổi giữa Kiếm Tu, Lôi Tu và Đao Tu miễn phí bất cứ lúc nào để lĩnh ngộ tuyệt học!',
+    },
+    {
       id: 'npc_elder',
       name: 'Trưởng Lão Thanh Vân',
-      title: 'Chưởng Môn Ngoại Viện',
+      title: 'Tàng Kinh Các · Nhiệm Vụ',
       role: 'elder',
-      x: 1965,
-      y: 2024,
+      x: 1955,
+      y: 2046,
       greeting:
         'Đạo hữu hữu duyên! Rừng Trúc phía Đông yêu khí cuồn cuộn, Cổ Kiếm Đàn phía Bắc có Yêu Vương. Muốn sang Huyền Băng Cốc hãy tới Bến Linh Chu phía Tây!',
     },
     {
       id: 'npc_merchant',
       name: 'Linh Dược Tiên Cô',
-      title: 'Linh Dược Tiên Các',
+      title: 'Linh Dược Tiên Các · Đan Dược',
       role: 'merchant',
-      x: 2355,
-      y: 2024,
+      x: 2365,
+      y: 2046,
       greeting:
-        'Linh Dược Tiên Các cung cấp thượng phẩm đan dược và lò luyện phi kiếm. Hãy trang bị đủ trước khi lên Linh Chu du hành!',
+        'Linh Dược Tiên Các cung cấp thượng phẩm đan dược và lò luyện pháp bảo. Hãy trang bị đủ trước khi lên Linh Chu du hành!',
     },
     {
       id: 'npc_boatman_tv',

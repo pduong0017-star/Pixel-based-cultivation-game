@@ -235,23 +235,36 @@ function generateThanhVanChau(cfg: PlayableZoneConfig): WorldMapData {
     glowRadius: 92,
   });
 
+  // Grand 2-Tier Sect Main Hall (Đại Điện Tông Môn) crowning the North Plaza!
+  addProp({
+    kind: 'grand_hall',
+    x: 2160,
+    y: 1848,
+    radius: 0,
+    colliderW: 152,
+    colliderH: 40,
+    colliderOffsetY: -14,
+    glowColor: 'rgba(255, 192, 96, 0.34)',
+    glowRadius: 118,
+  });
+
   // Two Traditional Curved-Roof Pavilions (Tàng Kinh Các & Linh Dược Tiên Các)
   // Rectangular foundation colliders at their bases -> walking behind curved roofs occludes player!
   addProp({
     kind: 'pavilion_library',
-    x: 1965,
-    y: 1986,
+    x: 1955,
+    y: 2002,
     radius: 0,
     colliderW: 116,
     colliderH: 36,
     colliderOffsetY: -12,
-    glowColor: 'rgba(255, 176, 84, 0.36)',
+    glowColor: 'rgba(255, 176, 84, 0.34)',
     glowRadius: 96,
   });
   addProp({
     kind: 'pavilion_alchemy',
-    x: 2355,
-    y: 1986,
+    x: 2365,
+    y: 2002,
     radius: 0,
     colliderW: 116,
     colliderH: 36,
@@ -260,26 +273,71 @@ function generateThanhVanChau(cfg: PlayableZoneConfig): WorldMapData {
     glowRadius: 96,
   });
 
-  // Grand Cổng Sơn Môn (Mountain Gates) at North & East entrances with walkable center archway!
+  // 3 White-Walled Ancient Cottages / Tiểu Viện framing Thanh Vân Trấn
+  addProp({
+    kind: 'cottage_a',
+    x: 1748,
+    y: 1898,
+    radius: 0,
+    colliderW: 84,
+    colliderH: 28,
+    colliderOffsetY: -10,
+    glowColor: 'rgba(255, 186, 98, 0.24)',
+    glowRadius: 68,
+  });
+  addProp({
+    kind: 'cottage_b',
+    x: 2572,
+    y: 1898,
+    radius: 0,
+    colliderW: 84,
+    colliderH: 28,
+    colliderOffsetY: -10,
+    glowColor: 'rgba(255, 186, 98, 0.24)',
+    glowRadius: 68,
+  });
+  addProp({
+    kind: 'cottage_a',
+    x: 2566,
+    y: 2334,
+    radius: 0,
+    colliderW: 84,
+    colliderH: 28,
+    colliderOffsetY: -10,
+    glowColor: 'rgba(255, 186, 98, 0.24)',
+    glowRadius: 68,
+  });
+
+  // Grand Cổng Tam Quan (3-bay Mountain Gates) at North, East & West entrances with walkable center archway!
   addProp({
     kind: 'mountain_gate',
     x: 2160,
-    y: 1644,
+    y: 1612,
     radius: 0,
     archHalfGap: 52,
     archPillarRadius: 15,
-    glowColor: 'rgba(255, 200, 96, 0.26)',
-    glowRadius: 88,
+    glowColor: 'rgba(255, 200, 96, 0.28)',
+    glowRadius: 92,
   });
   addProp({
     kind: 'mountain_gate',
-    x: 2708,
+    x: 2714,
     y: 2048,
     radius: 0,
     archHalfGap: 52,
     archPillarRadius: 15,
-    glowColor: 'rgba(255, 200, 96, 0.26)',
-    glowRadius: 88,
+    glowColor: 'rgba(255, 200, 96, 0.28)',
+    glowRadius: 92,
+  });
+  addProp({
+    kind: 'mountain_gate',
+    x: 1606,
+    y: 2048,
+    radius: 0,
+    archHalfGap: 52,
+    archPillarRadius: 15,
+    glowColor: 'rgba(255, 200, 96, 0.28)',
+    glowRadius: 92,
   });
 
   // Stone Plaza Perimeter Walls framing Thanh Vân Trấn with wide openings on N/S/E/W
@@ -306,24 +364,97 @@ function generateThanhVanChau(cfg: PlayableZoneConfig): WorldMapData {
     addProp({ kind: 'plaza_wall_v', x: wx, y: wy, radius: 0, colliderW: 20, colliderH: 88, colliderOffsetY: -22 });
   }
 
-  // Ornamental Lotus Pond & Ancient Sword Statue inside Thanh Vân Trấn
+  // Ornamental Lotus Pond, Đình Hóng Mát (Lương Đình) right beside it & Ancient Sword Statue
   addProp({
     kind: 'lotus_pond',
-    x: 1860,
-    y: 2264,
+    x: 1882,
+    y: 2292,
     radius: 30,
     sortYOffset: -36, // stays under characters standing near south edge
-    glowColor: 'rgba(94, 234, 212, 0.16)',
-    glowRadius: 68,
+    glowColor: 'rgba(94, 234, 212, 0.18)',
+    glowRadius: 72,
+  });
+  addProp({
+    kind: 'lakeside_pavilion',
+    x: 1742,
+    y: 2258,
+    radius: 0,
+    colliderW: 64,
+    colliderH: 22,
+    colliderOffsetY: -8,
+    glowColor: 'rgba(255, 198, 108, 0.28)',
+    glowRadius: 72,
   });
   addProp({
     kind: 'sword_statue',
-    x: 2460,
+    x: 2432,
     y: 2254,
     radius: 20,
     glowColor: 'rgba(250, 204, 21, 0.24)',
     glowRadius: 64,
   });
+
+  // Blooming Ancient Đào Tiên (Peach Trees) inside & around Thanh Vân Trấn
+  const peachTrees: Array<[number, number]> = [
+    [1834, 1762],
+    [2486, 1762],
+    [1982, 2234],
+    [1688, 2368],
+    [2346, 2364],
+    [2616, 2178],
+    [1440, 1940],
+    [1440, 2160],
+    [1180, 1950],
+    [2826, 1946],
+    [2826, 2158],
+    [2020, 1528],
+    [2300, 1528],
+  ];
+  for (const [px, py] of peachTrees) {
+    addProp({ kind: 'peach_tree', x: px, y: py, radius: 17 });
+  }
+
+  // Glowing Linh Thảo (Spirit Herbs) & Wildflower Bushes along roadsides & courtyard edges
+  const spiritHerbs: Array<[number, number]> = [
+    [1948, 2348],
+    [1796, 2348],
+    [2314, 2168],
+    [2008, 2168],
+    [1492, 1986],
+    [1250, 2112],
+    [940, 1988],
+    [2872, 2004],
+    [2940, 2116],
+    [2072, 1380],
+    [2248, 1380],
+    [3540, 2012],
+  ];
+  for (const [hx, hy] of spiritHerbs) {
+    addProp({
+      kind: 'spirit_herb',
+      x: hx,
+      y: hy,
+      radius: 0,
+      glowColor: 'rgba(94, 234, 212, 0.30)',
+      glowRadius: 34,
+    });
+  }
+
+  const wildflowers: Array<[number, number]> = [
+    [1812, 2046],
+    [2510, 2046],
+    [2064, 1812],
+    [2256, 1812],
+    [1870, 2184],
+    [2482, 2176],
+    [1310, 1978],
+    [1100, 2114],
+    [2788, 1998],
+    [2788, 2104],
+  ];
+  for (const [fx, fy] of wildflowers) {
+    addProp({ kind: 'wildflower_bush', x: fx, y: fy, radius: 0 });
+  }
 
   // Stone Lanterns along Plaza corners & Roads
   const lanterns: Array<[number, number]> = [
@@ -363,7 +494,7 @@ function generateThanhVanChau(cfg: PlayableZoneConfig): WorldMapData {
   for (let r = 8; r < rows - 6; r += 4) {
     for (let c = 88; c < cols - 4; c += 5) {
       const h = deterministicHash(c * 7, r * 11);
-      if (h < 0.44) continue;
+      if (h < 0.42) continue;
       const bx = c * TILE_SIZE + Math.round((h - 0.5) * 48);
       const by = r * TILE_SIZE + Math.round((deterministicHash(r, c) - 0.5) * 44);
       const tc = Math.floor(bx / TILE_SIZE);
@@ -372,16 +503,27 @@ function generateThanhVanChau(cfg: PlayableZoneConfig): WorldMapData {
       if (tile === TILE_WATER || tile === TILE_BRIDGE || tile === TILE_ROAD_STONE) continue;
       const tooCloseToSpawn = cfg.monsterSpawns.some((m) => Math.hypot(m.x - bx, m.y - by) < 92);
       if (tooCloseToSpawn) continue;
-      addProp({
-        kind: h > 0.85 ? 'rock_cluster' : 'bamboo_cluster',
-        x: bx,
-        y: by,
-        radius: h > 0.85 ? 18 : 16,
-      });
+      if (h > 0.92) {
+        addProp({
+          kind: 'spirit_herb',
+          x: bx,
+          y: by,
+          radius: 0,
+          glowColor: 'rgba(94, 234, 212, 0.26)',
+          glowRadius: 30,
+        });
+      } else {
+        addProp({
+          kind: h > 0.84 ? 'rock_cluster' : 'bamboo_cluster',
+          x: bx,
+          y: by,
+          radius: h > 0.84 ? 18 : 16,
+        });
+      }
     }
   }
 
-  // Spirit Pines framing western, southern & northern hills outside town/roads/dock
+  // Spirit Pines & Peach Trees framing western, southern & northern hills outside town/roads/dock
   for (let r = 8; r < rows - 6; r += 5) {
     for (let c = 18; c < 86; c += 6) {
       const x = c * TILE_SIZE + Math.round(deterministicHash(c, r) * 56);
@@ -393,9 +535,9 @@ function generateThanhVanChau(cfg: PlayableZoneConfig): WorldMapData {
       if (Math.abs(y - 2048) < 130 && x < 1700) continue; // keep West Dock Road clear
       if (Math.abs(x - 2160) < 140 && y < 1700) continue; // keep North Road clear
       const h = deterministicHash(c * 13, r * 5);
-      if (h < 0.46) continue;
+      if (h < 0.44) continue;
       addProp({
-        kind: h > 0.86 ? 'rock_cluster' : 'spirit_pine',
+        kind: h > 0.88 ? 'rock_cluster' : h > 0.74 ? 'peach_tree' : 'spirit_pine',
         x,
         y,
         radius: 18,
@@ -452,12 +594,12 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
     }
   }
 
-  // 5. Safe Outpost Plaza in Tuyết Cảng (cols 30..42, rows 43..53)
-  for (let r = 43; r <= 53; r++) {
-    for (let c = 30; c <= 42; c++) {
-      const dx = (c - 36) / 6.2;
-      const dy = (r - 48) / 5.2;
-      if (dx * dx + dy * dy <= 1.05) {
+  // 5. Safe Outpost Plaza in Tuyết Cảng (cols 29..43, rows 42..54)
+  for (let r = 42; r <= 54; r++) {
+    for (let c = 29; c <= 43; c++) {
+      const dx = (c - 36) / 7.2;
+      const dy = (r - 48) / 6.2;
+      if (dx * dx + dy * dy <= 1.08) {
         setTile(c, r, TILE_DOCK_STONE);
       }
     }
@@ -494,7 +636,7 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
       setTile(c, r, TILE_SNOW_PATH);
     }
   }
-  // Upper & lower wooden bridges across glacial river
+  // Upper & lower bridges across glacial river
   for (let c = 74; c <= 83; c++) {
     for (let r = 34; r <= 36; r++) {
       if (getTile(c, r) === TILE_WATER) setTile(c, r, TILE_BRIDGE);
@@ -519,7 +661,7 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
     }
   }
 
-  // 9. Ice Crystals, Snow Pines, Dock Linh Chu & Glacial Pillars
+  // 9. Hàn Băng Điện, Snow Tents, Frozen Stone Gates, Tuyết Liên, Ice Crystals & Snow Pines
   const props: WorldProp[] = [];
   let propSeq = 1;
   const addProp = (prop: Omit<WorldProp, 'id'>) => {
@@ -536,7 +678,66 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
     glowRadius: 96,
   });
 
-  // Frost Lanterns lighting dock & outpost
+  // Hàn Băng Điện (Snow-draped blue curved roof palace) crowning Tuyết Cảng Outpost!
+  addProp({
+    kind: 'ice_palace',
+    x: 1150,
+    y: 1384,
+    radius: 0,
+    colliderW: 126,
+    colliderH: 36,
+    colliderOffsetY: -12,
+    glowColor: 'rgba(56, 189, 248, 0.36)',
+    glowRadius: 108,
+  });
+
+  // 2 Frosted Expedition Snow Tents / Trạm Nghỉ Băng Tuyết flanking Tuyết Cảng
+  addProp({
+    kind: 'snow_tent',
+    x: 964,
+    y: 1476,
+    radius: 0,
+    colliderW: 54,
+    colliderH: 22,
+    colliderOffsetY: -8,
+    glowColor: 'rgba(125, 211, 252, 0.25)',
+    glowRadius: 56,
+  });
+  addProp({
+    kind: 'snow_tent',
+    x: 1318,
+    y: 1626,
+    radius: 0,
+    colliderW: 54,
+    colliderH: 22,
+    colliderOffsetY: -8,
+    glowColor: 'rgba(125, 211, 252, 0.25)',
+    glowRadius: 56,
+  });
+
+  // Frozen Stone Archway Gates (Cổng Đá Đóng Băng) at Tuyết Cảng exit & Boss Altar approach!
+  addProp({
+    kind: 'frozen_gate',
+    x: 1398,
+    y: 1536,
+    radius: 0,
+    archHalfGap: 48,
+    archPillarRadius: 15,
+    glowColor: 'rgba(125, 211, 252, 0.32)',
+    glowRadius: 88,
+  });
+  addProp({
+    kind: 'frozen_gate',
+    x: 2048,
+    y: 1010,
+    radius: 0,
+    archHalfGap: 48,
+    archPillarRadius: 15,
+    glowColor: 'rgba(125, 211, 252, 0.34)',
+    glowRadius: 92,
+  });
+
+  // Frost Lanterns lighting dock, outpost & ice bridge approaches
   const frostLanterns: Array<[number, number]> = [
     [490, 1460],
     [490, 1612],
@@ -548,20 +749,44 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
     [1240, 1612],
     [1970, 1080],
     [2126, 1080],
+    [2410, 1492],
+    [2410, 1596],
   ];
   for (const [lx, ly] of frostLanterns) {
-    addProp({ kind: 'frost_lantern', x: lx, y: ly, radius: 11, glowColor: 'rgba(125, 211, 252, 0.35)', glowRadius: 58 });
+    addProp({ kind: 'frost_lantern', x: lx, y: ly, radius: 11, glowColor: 'rgba(125, 211, 252, 0.36)', glowRadius: 58 });
   }
 
   // Luminous Central Ice Spire in Tuyết Cảng Safe Outpost
   addProp({
     kind: 'ice_crystal_large',
     x: 1150,
-    y: 1536,
+    y: 1546,
     radius: 22,
     glowColor: 'rgba(56, 189, 248, 0.36)',
     glowRadius: 90,
   });
+
+  // Glowing Snow Lotus (Tuyết Liên) clusters around outpost & glacier roads
+  const snowLotuses: Array<[number, number]> = [
+    [1018, 1650],
+    [1260, 1408],
+    [1520, 1474],
+    [1640, 1606],
+    [1960, 1210],
+    [2140, 1210],
+    [2320, 1458],
+    [2740, 1502],
+  ];
+  for (const [slx, sly] of snowLotuses) {
+    addProp({
+      kind: 'snow_lotus',
+      x: slx,
+      y: sly,
+      radius: 0,
+      glowColor: 'rgba(125, 211, 252, 0.34)',
+      glowRadius: 36,
+    });
+  }
 
   // Ice Pillars & Large Glowing Ice Crystals around Hàn Băng Tế Đàn
   for (let i = 0; i < 8; i++) {
@@ -579,21 +804,30 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
     });
   }
 
-  // Scattered Snow Pines & Glowing Ice Crystals throughout Băng Lâm Tuyết Nguyên
+  // Scattered Snow Pines, Glowing Ice Crystals & Tuyết Liên throughout Băng Lâm Tuyết Nguyên
   for (let r = 8; r < rows - 6; r += 4) {
     for (let c = 18; c < cols - 4; c += 5) {
       const h = deterministicHash(c * 11, r * 17);
-      if (h < 0.48) continue;
+      if (h < 0.45) continue;
       const x = c * TILE_SIZE + Math.round((h - 0.5) * 48);
       const y = r * TILE_SIZE + Math.round((deterministicHash(r, c) - 0.5) * 44);
       const tile = getTile(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
       if (tile !== TILE_SNOW) continue;
-      if (Math.hypot(x - cfg.safeCenter.x, y - cfg.safeCenter.y) < 280) continue;
+      if (Math.hypot(x - cfg.safeCenter.x, y - cfg.safeCenter.y) < 300) continue;
       if (Math.hypot(x - cfg.bossAltarCenter.x, y - cfg.bossAltarCenter.y) < 420) continue;
       const tooCloseToSpawn = cfg.monsterSpawns.some((m) => Math.hypot(m.x - x, m.y - y) < 92);
       if (tooCloseToSpawn) continue;
 
-      if (h > 0.86) {
+      if (h > 0.91) {
+        addProp({
+          kind: 'snow_lotus',
+          x,
+          y,
+          radius: 0,
+          glowColor: 'rgba(125, 211, 252, 0.30)',
+          glowRadius: 34,
+        });
+      } else if (h > 0.82) {
         addProp({
           kind: 'ice_crystal_large',
           x,
@@ -602,7 +836,7 @@ function generateHuyenBangCoc(cfg: PlayableZoneConfig): WorldMapData {
           glowColor: 'rgba(56, 189, 248, 0.28)',
           glowRadius: 68,
         });
-      } else if (h > 0.72) {
+      } else if (h > 0.70) {
         addProp({
           kind: 'ice_crystal_small',
           x,

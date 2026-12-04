@@ -1658,7 +1658,491 @@ function createWorldProps(): Record<WorldProp['kind'], HTMLCanvasElement> {
     return c;
   };
   const pavilionAlchemy = makePavilion('#064e3b', '#0f766e', '#2dd4bf', '#facc15');
+  // Add visible Alchemy herb jars & hanging wooden signboard onto Linh Dược Tiên Các
+  {
+    const actx = pavilionAlchemy.getContext('2d')!;
+    // Ceramic jade herb jars flanking front stairs
+    for (const jx of [36, 98]) {
+      actx.fillStyle = '#0f172a';
+      actx.fillRect(jx, 94, 10, 12);
+      actx.fillStyle = '#0d9488';
+      actx.fillRect(jx + 1, 95, 8, 10);
+      actx.fillStyle = '#5eead4';
+      actx.fillRect(jx + 2, 96, 3, 6);
+      actx.fillStyle = '#facc15';
+      actx.fillRect(jx + 2, 93, 6, 2);
+      // Leaf sprigs peeking from jar
+      actx.fillStyle = '#4ade80';
+      actx.fillRect(jx + 3, 90, 4, 3);
+    }
+    // Hanging vertical signboard on right pillar
+    actx.fillStyle = '#451a03';
+    actx.fillRect(122, 62, 10, 22);
+    actx.fillStyle = '#fef3c7';
+    actx.fillRect(124, 64, 6, 18);
+    actx.fillStyle = '#0f766e';
+    actx.fillRect(126, 66, 2, 5);
+    actx.fillRect(126, 73, 2, 6);
+  }
   const pavilionLibrary = makePavilion('#1e293b', '#1d4ed8', '#60a5fa', '#facc15');
+
+  // 10b. Đại Điện Tông Môn (Grand 2-tier Curved Blue-Roof Sect Main Hall, 184x138)
+  const grandHall = makeCanvas(184, 138);
+  {
+    const ctx = grandHall.getContext('2d')!;
+    // Ground drop shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.36)';
+    ctx.fillRect(10, 122, 164, 14);
+
+    // Wide tiered marble foundation & ceremonial stairs
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(12, 108, 160, 18);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(16, 104, 152, 8);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(66, 110, 52, 16);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(66, 115, 52, 2);
+    ctx.fillRect(66, 120, 52, 2);
+
+    // White plaster walls & crimson sanctuary columns
+    ctx.fillStyle = '#f5efe0';
+    ctx.fillRect(20, 60, 144, 46);
+    ctx.fillStyle = '#d6cab0';
+    ctx.fillRect(20, 94, 144, 12);
+
+    // Ornate lattice windows
+    for (const wx of [30, 130]) {
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(wx, 70, 24, 18);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(wx + 2, 72, 20, 14);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(wx + 11, 72, 2, 14);
+      ctx.fillRect(wx + 2, 78, 20, 2);
+    }
+
+    // Grand Double Sanctuary Doors with Golden Radiant Interior
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(72, 64, 40, 42);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(76, 68, 32, 38);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(80, 72, 24, 34);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(76, 68, 5, 38);
+    ctx.fillRect(103, 68, 5, 38);
+
+    // Six Vermilion Columns
+    for (const px of [18, 56, 68, 110, 122, 160]) {
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(px, 58, 6, 48);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(px + 1, 60, 2, 44);
+    }
+
+    // First-Tier Curved Royal Blue Roof
+    ctx.fillStyle = '#0c2d48';
+    ctx.fillRect(6, 44, 172, 16);
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(10, 42, 164, 12);
+    ctx.fillStyle = '#38bdf8';
+    for (let x = 14; x < 168; x += 8) {
+      ctx.fillRect(x, 44, 4, 8);
+    }
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(2, 40, 10, 5);
+    ctx.fillRect(172, 40, 10, 5);
+
+    // Second-Story Timber Clerestory + Golden Sect Plaque
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(38, 28, 108, 16);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(50, 32, 14, 8);
+    ctx.fillRect(120, 32, 14, 8);
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(70, 47, 44, 13);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(71, 48, 42, 11);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(76, 52, 32, 3);
+
+    // Second-Tier Upper Curved Blue Pagoda Roof
+    ctx.fillStyle = '#0c2d48';
+    ctx.fillRect(24, 12, 136, 18);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(30, 10, 124, 14);
+    ctx.fillStyle = '#60a5fa';
+    for (let x = 34; x < 150; x += 8) {
+      ctx.fillRect(x, 12, 4, 9);
+    }
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(20, 9, 8, 5);
+    ctx.fillRect(156, 9, 8, 5);
+    ctx.fillRect(32, 8, 120, 3);
+    // Golden Dragon Finial Spire
+    ctx.fillRect(86, 2, 12, 7);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(90, 0, 4, 5);
+
+    // Hanging Red Palace Lanterns
+    for (const lx of [46, 130]) {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(lx + 3, 59, 2, 5);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(lx, 64, 8, 10);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(lx + 2, 66, 4, 6);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(lx + 1, 63, 6, 2);
+      ctx.fillRect(lx + 1, 74, 6, 2);
+    }
+  }
+
+  // 10c. Ancient White-Walled Cottages (Tiểu Viện A & B, 104x92)
+  const makeCottage = (roofDark: string, roofMid: string, roofHi: string) => {
+    const c = makeCanvas(104, 92);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.fillRect(8, 80, 88, 10);
+    // Stone base
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(12, 72, 80, 10);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(14, 70, 76, 4);
+    // Whitewashed walls & timber frame
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(16, 42, 72, 30);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(16, 64, 72, 8);
+    // Timber pillars
+    for (const px of [16, 42, 60, 84]) {
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(px, 42, 4, 30);
+    }
+    // Door & warm glowing window
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(46, 48, 14, 24);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(48, 50, 10, 22);
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(23, 50, 15, 13);
+    ctx.fillRect(67, 50, 15, 13);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(25, 52, 11, 9);
+    ctx.fillRect(69, 52, 11, 9);
+    // Curved Dark-Blue/Slate Tile Roof
+    ctx.fillStyle = roofDark;
+    ctx.fillRect(6, 28, 92, 16);
+    ctx.fillStyle = roofMid;
+    ctx.fillRect(12, 22, 80, 16);
+    ctx.fillStyle = roofHi;
+    for (let x = 16; x < 86; x += 8) {
+      ctx.fillRect(x, 26, 4, 10);
+    }
+    // Upturned corners & ridge
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(4, 25, 6, 4);
+    ctx.fillRect(94, 25, 6, 4);
+    ctx.fillRect(18, 20, 68, 3);
+    // Hanging warm red lantern by doorway
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(38, 45, 5, 7);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(39, 47, 3, 3);
+    return c;
+  };
+  const cottageA = makeCottage('#1e293b', '#334155', '#64748b');
+  const cottageB = makeCottage('#0f3d3e', '#115e59', '#2dd4bf');
+
+  // 10d. Đình Hóng Mát / Lương Đình (Lakeside Gazebo Pavilion, 88x96)
+  const lakesidePavilion = makeCanvas(88, 96);
+  {
+    const ctx = lakesidePavilion.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(44, 86, 36, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Raised octagonal wooden deck
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(12, 74, 64, 12);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(14, 72, 60, 5);
+    // Wooden bench inside
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(26, 62, 36, 6);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(26, 60, 36, 3);
+    // Four slender vermilion gazebo columns
+    for (const px of [18, 32, 52, 66]) {
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(px, 38, 4, 36);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(px + 1, 40, 2, 32);
+    }
+    // Railings
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(18, 66, 52, 3);
+    // Sweeping Curved Jade-Teal Gazebo Roof
+    ctx.fillStyle = '#064e3b';
+    ctx.fillRect(6, 26, 76, 14);
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(14, 18, 60, 14);
+    ctx.fillStyle = '#2dd4bf';
+    ctx.fillRect(24, 12, 40, 10);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(2, 23, 8, 4);
+    ctx.fillRect(78, 23, 8, 4);
+    ctx.fillRect(41, 4, 6, 9);
+    // Center hanging red lantern
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(41, 42, 6, 8);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(42, 44, 4, 4);
+  }
+
+  // 10e. Ancient Đào Tiên (Blooming Pink Peach Tree, 64x76)
+  const peachTree = makeCanvas(64, 76);
+  {
+    const ctx = peachTree.getContext('2d')!;
+    // Ground shade
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(32, 69, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Gnarled curved dark trunk & branches
+    ctx.fillStyle = '#3f2314';
+    ctx.fillRect(27, 44, 10, 24);
+    ctx.fillRect(22, 36, 8, 12);
+    ctx.fillRect(34, 36, 8, 12);
+    ctx.fillStyle = '#6b3e24';
+    ctx.fillRect(29, 44, 4, 22);
+    // Multi-layered lush pink blossom canopy
+    const puffs = [
+      { x: 18, y: 30, rx: 14, ry: 11, c: '#be185d' },
+      { x: 46, y: 30, rx: 14, ry: 11, c: '#be185d' },
+      { x: 32, y: 22, rx: 19, ry: 14, c: '#db2777' },
+      { x: 20, y: 26, rx: 12, ry: 9, c: '#f472b6' },
+      { x: 44, y: 26, rx: 12, ry: 9, c: '#f472b6' },
+      { x: 32, y: 18, rx: 15, ry: 10, c: '#f9a8d4' },
+      { x: 30, y: 14, rx: 10, ry: 6, c: '#fce7f3' },
+    ];
+    for (const p of puffs) {
+      ctx.fillStyle = p.c;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Bright pixel blossom speckles & tiny fallen petals
+    ctx.fillStyle = '#ffffff';
+    for (const [sx, sy] of [[24, 16], [36, 14], [42, 22], [18, 24], [30, 24]]) {
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.fillStyle = '#f9a8d4';
+    ctx.fillRect(14, 68, 3, 2);
+    ctx.fillRect(46, 66, 3, 2);
+  }
+
+  // 10f. Glowing Linh Thảo (Spirit Herb, 28x28)
+  const spiritHerb = makeCanvas(28, 28);
+  {
+    const ctx = spiritHerb.getContext('2d')!;
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(14, 22, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(12, 14, 4, 8);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(7, 13, 6, 4);
+    ctx.fillRect(15, 13, 6, 4);
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(9, 9, 4, 6);
+    ctx.fillRect(15, 9, 4, 6);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(12, 6, 4, 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(13, 7, 2, 2);
+  }
+
+  // 10g. Wildflower Bush (36x30)
+  const wildflowerBush = makeCanvas(36, 30);
+  {
+    const ctx = wildflowerBush.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(18, 24, 14, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(5, 14, 26, 10);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(7, 10, 22, 10);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(10, 8, 16, 6);
+    // Colorful tiny wildflower blooms
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(9, 13, 3, 3);
+    ctx.fillRect(23, 15, 3, 3);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(16, 10, 3, 3);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(20, 12, 3, 3);
+  }
+
+  // 10h. Hàn Băng Điện (Zone 2 Snow-Draped Blue Curved Palace, 156x126)
+  const icePalace = makeCanvas(156, 126);
+  {
+    const ctx = icePalace.getContext('2d')!;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.30)';
+    ctx.fillRect(10, 112, 136, 12);
+    // Frosted stone terrace
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(12, 100, 132, 16);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(14, 98, 128, 5);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(58, 103, 40, 13);
+    // Pale ice-stone walls & crystal columns
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillRect(20, 56, 116, 44);
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(20, 88, 116, 12);
+    // Glowing cyan doorway & windows
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(60, 62, 36, 38);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(64, 66, 28, 34);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(69, 70, 18, 30);
+    for (const wx of [30, 104]) {
+      ctx.fillStyle = '#1e3a5f';
+      ctx.fillRect(wx, 66, 22, 16);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(wx + 2, 68, 18, 12);
+    }
+    for (const px of [18, 54, 96, 132]) {
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(px, 54, 6, 46);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(px + 1, 56, 2, 42);
+    }
+    // Lower Curved Blue Roof + Thick Snow Blanket
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(6, 40, 144, 16);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(10, 38, 136, 10);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(10, 37, 136, 5);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(2, 35, 10, 5);
+    ctx.fillRect(144, 35, 10, 5);
+    // Upper Gallery & Snow-Covered Pagoda Roof
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(34, 26, 88, 14);
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(22, 12, 112, 16);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(28, 10, 100, 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(28, 9, 100, 5);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(74, 2, 8, 8);
+    // Blue Crystal Lanterns
+    for (const lx of [40, 108]) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(lx, 58, 7, 9);
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fillRect(lx + 2, 60, 3, 5);
+    }
+  }
+
+  // 10i. Snow Tent / Trạm Nghỉ Băng Tuyết (76x64)
+  const snowTent = makeCanvas(76, 64);
+  {
+    const ctx = snowTent.getContext('2d')!;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+    ctx.beginPath();
+    ctx.ellipse(38, 56, 30, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Pitched triangular expedition tent
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(10, 32, 56, 24);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(14, 24, 48, 30);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(20, 16, 36, 20);
+    // Snow cap on ridge
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(24, 12, 28, 7);
+    ctx.fillRect(16, 22, 44, 4);
+    // Warm tent doorway opening
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(30, 36, 16, 20);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(33, 40, 10, 16);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(35, 44, 6, 12);
+  }
+
+  // 10j. Cổng Đá Đóng Băng (Frozen Stone Archway Gate, 152x108)
+  const frozenGate = makeCanvas(152, 108);
+  {
+    const ctx = frozenGate.getContext('2d')!;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(26, 100, 18, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(126, 100, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Frosted Stone Pillars
+    for (const px of [16, 116]) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px - 2, 88, 24, 12);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(px + 2, 36, 16, 54);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(px + 4, 36, 8, 52);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(px + 8, 46, 4, 30);
+    }
+    // Stone Lintel & Snow-Topped Roof
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(10, 26, 132, 14);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(14, 22, 124, 10);
+    ctx.fillStyle = '#f0f9ff';
+    ctx.fillRect(12, 18, 128, 7);
+    ctx.fillRect(28, 12, 96, 7);
+    // Hanging Icicles along arch lintel
+    ctx.fillStyle = '#7dd3fc';
+    for (let ix = 22; ix < 130; ix += 14) {
+      ctx.fillRect(ix, 40, 3, 7 + (ix % 4));
+    }
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(62, 24, 28, 10);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(68, 27, 16, 4);
+  }
+
+  // 10k. Glowing Tuyết Liên (Snow Lotus, 32x28)
+  const snowLotus = makeCanvas(32, 28);
+  {
+    const ctx = snowLotus.getContext('2d')!;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(16, 21, 12, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(7, 15, 18, 6);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(9, 11, 14, 7);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(11, 8, 10, 7);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(14, 6, 4, 6);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(15, 11, 2, 2);
+  }
 
   // 11. Plaza Stone Walls (Horizontal 96x34 & Vertical 28x92)
   const plazaWallH = makeCanvas(96, 34);
@@ -1948,19 +2432,30 @@ function createWorldProps(): Record<WorldProp['kind'], HTMLCanvasElement> {
   return {
     bamboo_cluster: bamboo,
     spirit_pine: pine,
+    peach_tree: peachTree,
+    spirit_herb: spiritHerb,
+    wildflower_bush: wildflowerBush,
     stone_lantern: lantern,
     ancient_pillar: pillar,
     broken_sword: brokenSword,
     qi_fountain: fountain,
     rock_cluster: rock,
     mountain_gate: mountainGate,
+    grand_hall: grandHall,
     pavilion_alchemy: pavilionAlchemy,
     pavilion_library: pavilionLibrary,
+    cottage_a: cottageA,
+    cottage_b: cottageB,
+    lakeside_pavilion: lakesidePavilion,
     plaza_wall_h: plazaWallH,
     plaza_wall_v: plazaWallV,
     lotus_pond: lotusPond,
     sword_statue: swordStatue,
     spirit_ship: spiritShip,
+    ice_palace: icePalace,
+    snow_tent: snowTent,
+    frozen_gate: frozenGate,
+    snow_lotus: snowLotus,
     ice_crystal_large: iceCrystalLarge,
     ice_crystal_small: iceCrystalSmall,
     snow_pine: snowPine,
@@ -2032,6 +2527,17 @@ export function getTopDownSpriteBank(): TopDownSpriteBank {
     B: '#0369a1',
     P: '#334155',
   };
+  const sectMasterPal: Record<string, string> = {
+    K: '#0b0f1a',
+    G: '#fde047',
+    W: '#f8fafc',
+    S: '#fde1c6',
+    E: '#111827',
+    R: '#ede9fe',
+    D: '#a855f7',
+    B: '#d97706',
+    P: '#2e1065',
+  };
   const merchantPal: Record<string, string> = {
     K: '#0b0f1a',
     G: '#fde047',
@@ -2056,6 +2562,7 @@ export function getTopDownSpriteBank(): TopDownSpriteBank {
 
   const npcs: Record<NpcRole, [BakedSprite, BakedSprite]> = {
     elder: [bakeGrid(ELDER_GRID_0, elderPal), bakeGrid(ELDER_GRID_1, elderPal)],
+    sect_master: [bakeGrid(ELDER_GRID_0, sectMasterPal), bakeGrid(ELDER_GRID_1, sectMasterPal)],
     merchant: [bakeGrid(CULTIVATOR_DOWN_IDLE_0, merchantPal), bakeGrid(CULTIVATOR_DOWN_IDLE_1, merchantPal)],
     boatman: [bakeGrid(BOATMAN_GRID_0, boatmanPal), bakeGrid(BOATMAN_GRID_1, boatmanPal)],
   };

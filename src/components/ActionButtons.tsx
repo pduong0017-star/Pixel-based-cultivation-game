@@ -180,10 +180,22 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
             type="button"
             data-testid="btn-interact-npc"
             onClick={onInteractNpc}
-            className="touch-btn pointer-events-auto flex items-center gap-1.5 min-h-[38px] px-3 py-1 rounded-lg bg-[#08222a]/92 border-2 border-teal-300 text-teal-100 text-xs font-bold"
+            className={`touch-btn pointer-events-auto flex items-center gap-1.5 min-h-[38px] px-3 py-1 rounded-lg border-2 text-xs font-bold ${
+              hud.nearbyNpc.role === 'sect_master'
+                ? 'bg-[#221706]/94 border-amber-300 text-amber-100'
+                : 'bg-[#08222a]/92 border-teal-300 text-teal-100'
+            }`}
           >
-            <MessageSquare className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-            <span>Nói chuyện · {hud.nearbyNpc.name}</span>
+            <MessageSquare
+              className={`w-3.5 h-3.5 shrink-0 ${
+                hud.nearbyNpc.role === 'sect_master' ? 'text-amber-300' : 'text-teal-300'
+              }`}
+            />
+            <span>
+              {hud.nearbyNpc.role === 'sect_master'
+                ? `Đổi Môn Phái · ${hud.nearbyNpc.name}`
+                : `Nói chuyện · ${hud.nearbyNpc.name}`}
+            </span>
           </button>
         )}
       </div>
@@ -250,7 +262,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span className="text-[8px] font-bold mt-0.5">Thái Cực</span>
+                  <span className="text-[8px] font-bold mt-0.5">{ult.shortName}</span>
                   <span className="font-mono text-[7px] text-amber-200 tabular-nums">
                     {hud.domainActive ? `${hud.domainTimer.toFixed(1)}s` : `${ultPct}%`}
                   </span>
@@ -312,14 +324,24 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           }}
           onPointerUp={() => setPressed(null)}
           onPointerCancel={() => setPressed(null)}
-          className={`touch-btn pointer-events-auto relative flex flex-col items-center justify-center rounded-full w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] border-2 border-teal-300/90 bg-[#0b1e2e]/84 text-teal-100 ring-2 ring-teal-400/25 ${
-            pressed === 'atk' ? 'scale-92 bg-teal-900/90' : 'scale-100'
-          }`}
+          className={`touch-btn pointer-events-auto relative flex flex-col items-center justify-center rounded-full w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] border-2 ring-2 ${
+            hud.sectId === 'thunder'
+              ? 'border-violet-300/90 bg-[#1b0e2e]/86 text-violet-100 ring-violet-400/30'
+              : hud.sectId === 'blade'
+                ? 'border-rose-400/90 bg-[#2a0c12]/86 text-rose-100 ring-rose-500/30'
+                : 'border-teal-300/90 bg-[#0b1e2e]/84 text-teal-100 ring-teal-400/25'
+          } ${pressed === 'atk' ? 'scale-92' : 'scale-100'}`}
         >
           <div className="pointer-events-none absolute inset-1.5 rounded-full border border-amber-300/35" />
-          <Sword className="w-6 h-6 sm:w-7 sm:h-7 text-amber-200" />
+          {hud.sectId === 'thunder' ? (
+            <Zap className="w-6 h-6 sm:w-7 sm:h-7 text-violet-200" />
+          ) : hud.sectId === 'blade' ? (
+            <Flame className="w-6 h-6 sm:w-7 sm:h-7 text-orange-300" />
+          ) : (
+            <Sword className="w-6 h-6 sm:w-7 sm:h-7 text-amber-200" />
+          )}
           <span className="text-[9px] sm:text-[10px] font-bold tracking-tight mt-0.5 leading-none">
-            Kiếm Trảm
+            {hud.basicAttackLabel}
           </span>
         </button>
       </div>

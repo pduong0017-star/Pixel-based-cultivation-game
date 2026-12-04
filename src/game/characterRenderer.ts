@@ -1,8 +1,14 @@
-import { getRealmConfig } from './rules';
-import type { AnimState, Direction4, RemotePlayerState, Vec2 } from './types';
+import { getRealmConfig, getSectConfig } from './rules';
+import type { AnimState, Direction4, RemotePlayerState, SectId, Vec2 } from './types';
 
 export type HairStyle = 'topknot_long' | 'twin_ribbons' | 'wild_ponytail' | 'crown_bun';
-export type WeaponStyle = 'jade_sword' | 'crimson_blade' | 'frost_saber' | 'golden_immortal';
+export type WeaponStyle =
+  | 'jade_sword'
+  | 'crimson_blade'
+  | 'frost_saber'
+  | 'golden_immortal'
+  | 'thunder_focus'
+  | 'flame_greatsword';
 
 /**
  * Modular visual appearance configuration decoupled from animation skeleton/rig logic.
@@ -10,6 +16,7 @@ export type WeaponStyle = 'jade_sword' | 'crimson_blade' | 'frost_saber' | 'gold
  */
 export interface AppearanceConfig {
   id: string;
+  sectId: SectId;
   sectName: string;
   skinTone: string;
   skinShade: string;
@@ -127,7 +134,7 @@ export interface CharacterRenderParams {
 
 const BASE_THEME_PRESETS: Record<
   RemotePlayerState['robeTheme'],
-  Omit<AppearanceConfig, 'auraPrimary' | 'auraSecondary' | 'orbitingSwords'>
+  Omit<AppearanceConfig, 'sectId' | 'auraPrimary' | 'auraSecondary' | 'orbitingSwords'>
 > = {
   jade: {
     id: 'sect_thanh_van',
@@ -151,27 +158,27 @@ const BASE_THEME_PRESETS: Record<
   },
   crimson: {
     id: 'sect_huyet_sat',
-    sectName: 'Huyết Sát Ma Môn',
+    sectName: 'Huyết Sát Đao Môn',
     skinTone: '#f6d5b8',
     skinShade: '#dfb28c',
     hairStyle: 'wild_ponytail',
     hairColor: '#1f1018',
     hairHighlight: '#4c1d24',
-    hairOrnament: '#fb7185',
-    robePrimary: '#2a131a',
-    robeSecondary: '#e11d48',
-    robeTrim: '#f59e0b',
-    sashColor: '#9f1239',
-    ribbonColor: '#fb7185',
-    bootColor: '#1c1917',
-    weaponKind: 'crimson_blade',
-    weaponBladeColor: '#fecdd3',
-    weaponGlowColor: '#f43f5e',
-    weaponHiltColor: '#fbbf24',
+    hairOrnament: '#f97316',
+    robePrimary: '#1c1015',
+    robeSecondary: '#dc2626',
+    robeTrim: '#fb923c',
+    sashColor: '#991b1b',
+    ribbonColor: '#f87171',
+    bootColor: '#181115',
+    weaponKind: 'flame_greatsword',
+    weaponBladeColor: '#fed7aa',
+    weaponGlowColor: '#ef4444',
+    weaponHiltColor: '#f59e0b',
   },
   azure: {
     id: 'sect_thien_bang',
-    sectName: 'Hàn Nguyệt Băng Cung',
+    sectName: 'Hàn Nguyệt Kiếm Cung',
     skinTone: '#fbe0ca',
     skinShade: '#e6bea0',
     hairStyle: 'twin_ribbons',
@@ -190,28 +197,28 @@ const BASE_THEME_PRESETS: Record<
     weaponHiltColor: '#93c5fd',
   },
   violet: {
-    id: 'sect_tu_tieu',
-    sectName: 'Tử Tiêu Lôi Điện',
+    id: 'sect_cuu_tieu',
+    sectName: 'Cửu Tiêu Lôi Điện',
     skinTone: '#f7d7bb',
     skinShade: '#e0b48f',
     hairStyle: 'crown_bun',
     hairColor: '#18102b',
     hairHighlight: '#3b2667',
-    hairOrnament: '#e879f9',
-    robePrimary: '#f3e8ff',
-    robeSecondary: '#9333ea',
-    robeTrim: '#fde047',
-    sashColor: '#6b21a8',
-    ribbonColor: '#d8b4fe',
+    hairOrnament: '#facc15',
+    robePrimary: '#ede9fe',
+    robeSecondary: '#7c3aed',
+    robeTrim: '#facc15',
+    sashColor: '#581c87',
+    ribbonColor: '#c084fc',
     bootColor: '#2e1065',
-    weaponKind: 'jade_sword',
+    weaponKind: 'thunder_focus',
     weaponBladeColor: '#f5d0fe',
-    weaponGlowColor: '#c084fc',
+    weaponGlowColor: '#a855f7',
     weaponHiltColor: '#facc15',
   },
   emerald: {
     id: 'sect_van_moc',
-    sectName: 'Thanh Mộc Dược Cốc',
+    sectName: 'Thanh Mộc Kiếm Cốc',
     skinTone: '#f8d8bc',
     skinShade: '#e2b793',
     hairStyle: 'twin_ribbons',
@@ -230,43 +237,70 @@ const BASE_THEME_PRESETS: Record<
     weaponHiltColor: '#eab308',
   },
   amber: {
-    id: 'sect_kim_quang',
-    sectName: 'Kim Quang Kiếm Các',
+    id: 'sect_viem_dao',
+    sectName: 'Liệt Diễm Đao Môn',
     skinTone: '#f7d5b7',
     skinShade: '#dfb18c',
-    hairStyle: 'crown_bun',
+    hairStyle: 'wild_ponytail',
     hairColor: '#1c1917',
     hairHighlight: '#44403c',
     hairOrnament: '#fde047',
-    robePrimary: '#fefce8',
-    robeSecondary: '#d97706',
-    robeTrim: '#fef08a',
-    sashColor: '#92400e',
-    ribbonColor: '#fcd34d',
-    bootColor: '#292524',
-    weaponKind: 'golden_immortal',
-    weaponBladeColor: '#fef9c3',
-    weaponGlowColor: '#facc15',
+    robePrimary: '#291512',
+    robeSecondary: '#ea580c',
+    robeTrim: '#facc15',
+    sashColor: '#9a3412',
+    ribbonColor: '#fb923c',
+    bootColor: '#1c1917',
+    weaponKind: 'flame_greatsword',
+    weaponBladeColor: '#fef08a',
+    weaponGlowColor: '#f97316',
     weaponHiltColor: '#b45309',
   },
 };
 
-export function getAppearanceForCultivator(
-  theme: RemotePlayerState['robeTheme'],
+export function getAppearanceForSect(
+  sectId: SectId,
   realmLevel: number,
+  themeOverride?: RemotePlayerState['robeTheme'],
   maxSwordsOverride?: number
 ): AppearanceConfig {
-  const base = BASE_THEME_PRESETS[theme] ?? BASE_THEME_PRESETS.jade;
+  const defaultTheme: RemotePlayerState['robeTheme'] =
+    sectId === 'thunder' ? 'violet' : sectId === 'blade' ? 'crimson' : 'jade';
+  const base = BASE_THEME_PRESETS[themeOverride ?? defaultTheme] ?? BASE_THEME_PRESETS[defaultTheme];
   const realm = getRealmConfig(realmLevel);
+  const sect = getSectConfig(sectId);
+  const weaponKind: WeaponStyle =
+    sectId === 'thunder'
+      ? 'thunder_focus'
+      : sectId === 'blade'
+        ? 'flame_greatsword'
+        : base.weaponKind === 'thunder_focus' || base.weaponKind === 'flame_greatsword'
+          ? 'jade_sword'
+          : base.weaponKind;
+
   return {
     ...base,
-    auraPrimary: realm.auraPrimary,
-    auraSecondary: realm.auraSecondary,
+    sectId,
+    sectName: sect.name,
+    weaponKind,
+    auraPrimary: sectId === 'sword' ? realm.auraPrimary : sect.accentHex,
+    auraSecondary: sectId === 'sword' ? realm.auraSecondary : sect.secondaryHex,
     orbitingSwords:
       maxSwordsOverride !== undefined
         ? Math.min(maxSwordsOverride, realm.orbitingSwords)
         : realm.orbitingSwords,
   };
+}
+
+export function getAppearanceForCultivator(
+  theme: RemotePlayerState['robeTheme'],
+  realmLevel: number,
+  maxSwordsOverride?: number,
+  sectId?: SectId
+): AppearanceConfig {
+  const inferredSect: SectId =
+    sectId ?? (theme === 'violet' ? 'thunder' : theme === 'crimson' ? 'blade' : 'sword');
+  return getAppearanceForSect(inferredSect, realmLevel, theme, maxSwordsOverride);
 }
 
 export function createSecondaryMotionState(x = 0, y = 0): SecondaryMotionState {
@@ -670,8 +704,15 @@ export class CharacterRenderer {
     // 2. Realm Aura Ring & Rotating Meditation Formation beneath feet
     this.drawRealmAura(ctx, rx, ry, appearance, pose.isMeditating, animState === 'tribulation', time);
 
-    // 3. Guardian Flying Swords (Symmetric Back-Arc; rotates blade tips toward target on Attack/Cast!)
-    if (appearance.orbitingSwords > 0) {
+    // 3. Sect Signature Back Regalia:
+    //    - Kiếm Tu: Symmetric Back-Arc Flying Swords
+    //    - Lôi Tu: 3 Crackling Orbiting Thunder Orbs (Lôi Châu) with electric arcs!
+    //    - Đao Tu: Subtle rising crimson ember sparks around the back!
+    if (appearance.sectId === 'thunder') {
+      this.drawThunderOrbs(ctx, rx, ry + pose.bodyY, time, motion.swordAimBlend);
+    } else if (appearance.sectId === 'blade') {
+      this.drawBladeEmbers(ctx, rx, ry + pose.bodyY, time);
+    } else if (appearance.orbitingSwords > 0) {
       this.drawGuardianSwords(
         ctx,
         rx,
@@ -1087,6 +1128,93 @@ export class CharacterRenderer {
     }
   }
 
+  /**
+   * Cửu Tiêu Lôi Điện (Lôi Tu) signature back regalia:
+   * 3 luminous purple-gold Lôi Châu (Thunder Orbs) orbiting behind the back with crackling electric arcs!
+   */
+  private drawThunderOrbs(
+    ctx: CanvasRenderingContext2D,
+    rx: number,
+    ry: number,
+    time: number,
+    aimBlend: number
+  ): void {
+    const orbPositions: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 3; i++) {
+      const ang = -Math.PI * 0.5 + (i - 1) * 0.95 + Math.sin(time * 2.4 + i * 2.1) * 0.18;
+      const ox = rx + Math.cos(ang) * (21 + aimBlend * 3);
+      const oy = ry - 20 + Math.sin(ang) * 12 + Math.cos(time * 4.2 + i * 2.1) * 2.5;
+      orbPositions.push({ x: ox, y: oy });
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Crackling lightning arcs bridging the 3 Thunder Orbs!
+    ctx.strokeStyle = '#e9d5ff';
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.72 + Math.sin(time * 22) * 0.2;
+    for (let i = 0; i < 3; i++) {
+      const a = orbPositions[i];
+      const b = orbPositions[(i + 1) % 3];
+      const mx = (a.x + b.x) * 0.5 + Math.sin(time * 28 + i * 7) * 4;
+      const my = (a.y + b.y) * 0.5 + Math.cos(time * 24 + i * 5) * 4;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    // Draw the 3 Lôi Châu orbs (violet outer halo, gold ring, white core)
+    for (let i = 0; i < 3; i++) {
+      const o = orbPositions[i];
+      ctx.fillStyle = '#a855f7';
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = '#7c3aed';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 4.8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(o.x - 1.5), Math.round(o.y - 1.5), 3, 3);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Huyết Sát Đao Môn (Đao Tu) subtle rising fiery embers behind shoulders.
+   */
+  private drawBladeEmbers(
+    ctx: CanvasRenderingContext2D,
+    rx: number,
+    ry: number,
+    time: number
+  ): void {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const phase = (time * 1.4 + i * 0.25) % 1;
+      const ex = rx + Math.sin(time * 3 + i * 2.1) * 14;
+      const ey = ry - 6 - phase * 26;
+      ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#ef4444';
+      ctx.globalAlpha = (1 - phase) * 0.72;
+      ctx.fillRect(Math.round(ex - 1), Math.round(ey - 1), 2.5, 2.5);
+    }
+    ctx.restore();
+  }
+
   private drawSoftChain(
     ctx: CanvasRenderingContext2D,
     nodes: Vec2[],
@@ -1164,7 +1292,69 @@ export class CharacterRenderer {
     ctx.translate(Math.round(handX), Math.round(handY));
     ctx.rotate(angle);
 
-    // Subtle Qi edge glow
+    // Lôi Tu: Crackling Lightning Focus Orb + Jade Talisman Rod in hand
+    if (appearance.weaponKind === 'thunder_focus') {
+      if (!hitFlash) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = '#a855f7';
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(6, 0, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(2, -3);
+        ctx.lineTo(6, 1);
+        ctx.lineTo(10, -2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#facc15';
+      ctx.fillRect(-3, -1, 7, 2);
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#e9d5ff';
+      ctx.fillRect(4, -2, 4, 4);
+      ctx.restore();
+      return;
+    }
+
+    // Đao Tu: Prominent Blazing Great Blade (Thanh Đại Đao rực lửa)!
+    if (appearance.weaponKind === 'flame_greatsword') {
+      if (!hitFlash) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(2, -6, 23, 10);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(5, -4, 19, 6);
+        ctx.restore();
+      }
+      // Heavy wrapped handle & iron-gold guard
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#292524';
+      ctx.fillRect(-6, -1.5, 7, 3);
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#facc15';
+      ctx.fillRect(0, -5, 3, 10);
+      // Broad curved crimson-iron Great Blade (Đại Đao)
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#450a0a';
+      ctx.fillRect(3, -3.5, 19, 7);
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#dc2626';
+      ctx.fillRect(3, -3, 18, 6);
+      // Fiery glowing serrated cutting edge!
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#f97316';
+      ctx.fillRect(4, -4.5, 18, 3);
+      ctx.fillRect(20, -3.5, 5, 4);
+      if (!hitFlash) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(5, -4, 17, 1.5);
+        ctx.fillRect(22, -2.5, 3, 1.5);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Subtle Qi edge glow (Kiếm Tu & Sword variants)
     if (!hitFlash) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';

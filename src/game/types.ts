@@ -1,4 +1,13 @@
-export type GamePhase = 'title' | 'playing' | 'paused' | 'npc' | 'world_map' | 'gameover';
+export type GamePhase =
+  | 'title'
+  | 'sect_select'
+  | 'playing'
+  | 'paused'
+  | 'npc'
+  | 'world_map'
+  | 'gameover';
+
+export type SectId = 'sword' | 'thunder' | 'blade';
 
 export type ZoneId =
   | 'thanh_van_chau'
@@ -71,7 +80,7 @@ export interface BossTelegraph {
   damage: number;
 }
 
-export type NpcRole = 'elder' | 'merchant' | 'boatman';
+export type NpcRole = 'elder' | 'merchant' | 'boatman' | 'sect_master';
 
 export type SkillId = 'swords' | 'sword_rain' | 'thunder_chain' | 'taiji_domain';
 
@@ -101,19 +110,30 @@ export interface RealmConfig {
 export type PropKind =
   | 'bamboo_cluster'
   | 'spirit_pine'
+  | 'peach_tree'
+  | 'spirit_herb'
+  | 'wildflower_bush'
   | 'stone_lantern'
   | 'ancient_pillar'
   | 'broken_sword'
   | 'qi_fountain'
   | 'rock_cluster'
   | 'mountain_gate'
+  | 'grand_hall'
   | 'pavilion_alchemy'
   | 'pavilion_library'
+  | 'cottage_a'
+  | 'cottage_b'
+  | 'lakeside_pavilion'
   | 'plaza_wall_h'
   | 'plaza_wall_v'
   | 'lotus_pond'
   | 'sword_statue'
   | 'spirit_ship'
+  | 'ice_palace'
+  | 'snow_tent'
+  | 'frozen_gate'
+  | 'snow_lotus'
   | 'ice_crystal_large'
   | 'ice_crystal_small'
   | 'snow_pine'
@@ -205,6 +225,7 @@ export interface ChatMessage {
 export interface RemotePlayerState {
   id: string;
   name: string;
+  sectId: SectId;
   realmLevel: number;
   robeTheme: 'jade' | 'crimson' | 'azure' | 'violet' | 'emerald' | 'amber';
   x: number;
@@ -231,6 +252,7 @@ export interface LocalPlayerSyncPayload {
   vy: number;
   facing: Direction4;
   animState: AnimState;
+  sectId: SectId;
   realmLevel: number;
   hp: number;
   maxHp: number;
@@ -259,11 +281,17 @@ export interface HudSnapshot {
   hasSavedProgress: boolean;
   // Local cultivator vitals
   playerName: string;
+  sectId: SectId;
+  sectName: string;
+  sectShortName: string;
+  basicAttackLabel: string;
   hp: number;
   maxHp: number;
+  shieldHp: number;
+  maxShieldHp: number;
   mp: number;
   maxMp: number;
-  daoIntent: number; // 0..100 for Ultimate (Thái Cực Trận)
+  daoIntent: number; // 0..100 for Ultimate (Domain)
   realmLevel: number;
   realmName: string;
   nextRealmName: string | null;
@@ -316,6 +344,7 @@ export interface HudSnapshot {
 }
 
 export interface SavedMmorpgData {
+  sectId?: SectId;
   realmLevel: number;
   tuVi: number;
   spiritStones: number;

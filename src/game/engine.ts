@@ -3,6 +3,7 @@ import {
   CharacterRenderer,
   createSecondaryMotionState,
   getAppearanceForCultivator,
+  getAppearanceForSect,
   updateSecondaryMotion,
   type SecondaryMotionState,
 } from './characterRenderer';
@@ -24,6 +25,8 @@ import {
   getEnemyStats,
   getNextRealmConfig,
   getRealmConfig,
+  getSectConfig,
+  getSectSkillMeta,
   getShopUpgrades,
   getUpgradeCost,
   HP_PILL_COST,
@@ -35,6 +38,7 @@ import {
   MEDITATE_MP_PER_SEC,
   MP_PILL_COST,
   normalizeVector,
+  resolveNameplateOffsets,
   saveProgress,
   SKILL_COOLDOWNS,
   SKILL_MP_COSTS,
@@ -58,6 +62,7 @@ import type {
   PlayableZoneId,
   QuestProgress,
   RemotePlayerState,
+  SectId,
   SkillId,
   SkillSlotSnapshot,
   UpgradeId,
@@ -65,11 +70,15 @@ import type {
   WorldNpc,
 } from './types';
 import {
+  drawBloodBladeDomain,
+  drawQiShield,
   drawSealingChains,
   drawTaijiGroundDomain,
+  drawThunderDomain,
   TopDownVfx,
   type DustBiome,
 } from './vfx';
+import { AmbientWildlifeManager } from './wildlife';
 import {
   getRegionAt,
   getWorldMap,
@@ -115,6 +124,11 @@ interface LocalPlayer {
   domainTimer: number;
   domainAttackTick: number;
   meditateParticleTick: number;
+  shieldHp: number;
+  maxShieldHp: number;
+  shieldTimer: number;
+  whirlwindTimer: number;
+  whirlwindTick: number;
   chatBubble: string | null;
   chatBubbleTimer: number;
 }
@@ -170,7 +184,15 @@ interface HomingProjectile {
   id: number;
   fromPlayer: boolean;
   fromRemote: boolean;
-  kind: 'flying_sword' | 'qi_wave' | 'enemy_orb' | 'bamboo_orb' | 'ice_shard';
+  kind:
+    | 'flying_sword'
+    | 'qi_wave'
+    | 'enemy_orb'
+    | 'bamboo_orb'
+    | 'ice_shard'
+    | 'thunder_orb'
+    | 'thunder_bolt'
+    | 'blade_wave';
   x: number;
   y: number;
   vx: number;
@@ -182,6 +204,9 @@ interface HomingProjectile {
   life: number;
   targetEnemyId: string | null;
   homing: boolean;
+  piercing?: boolean;
+  aoeRadius?: number;
+  hitIds?: Set<string>;
 }
 
 interface LootDrop {
@@ -233,6 +258,7 @@ export class TopDownXianxiaEngine {
 
   // Persistent RPG Progression
   private hasSavedProgress = false;
+  private sectId: SectId = 'sword';
   private realmLevel = 0;
   private tuVi = 0;
   private spiritStones = 30;
@@ -243,6 +269,7 @@ export class TopDownXianxiaEngine {
   private combatMode: CombatMode = 'peace';
   private quests: QuestProgress[] = createInitialQuests();
   private activeNpcRole: NpcRole | null = null;
+  private wildlife = new AmbientWildlifeManager('thanh_van_chau');
 
   // Tribulation state
   private tribulationTimer = 0;
@@ -297,6 +324,7 @@ export class TopDownXianxiaEngine {
 
     this.zoneConfig = getZoneConfig(this.zoneId);
     this.map = getWorldMap(this.zoneId);
+    this.wildlife.loadZone(this.zoneId);
 
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'w-full h-full block pixel-canvas';
@@ -341,6 +369,7 @@ export class TopDownXianxiaEngine {
   }
 
   private applySave(data: ReturnType<typeof createDefaultSave>): void {
+    this.sectId = data.sectId === 'thunder' || data.sectId === 'blade' ? data.sectId : 'sword';
     this.realmLevel = data.realmLevel;
     this.tuVi = data.tuVi;
     this.spiritStones = data.spiritStones;
@@ -355,6 +384,7 @@ export class TopDownXianxiaEngine {
   private persist(): void {
     this.hasSavedProgress = true;
     saveProgress({
+      sectId: this.sectId,
       realmLevel: this.realmLevel,
       tuVi: Math.round(this.tuVi),
       spiritStones: Math.round(this.spiritStones),
@@ -368,7 +398,7 @@ export class TopDownXianxiaEngine {
   }
 
   private createPlayer(): LocalPlayer {
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     return {
       name: 'Thanh Phong',
       x: this.zoneConfig.playerSpawnAtTown.x,
@@ -402,6 +432,11 @@ export class TopDownXianxiaEngine {
       domainTimer: 0,
       domainAttackTick: 0,
       meditateParticleTick: 0,
+      shieldHp: 0,
+      maxShieldHp: 0,
+      shieldTimer: 0,
+      whirlwindTimer: 0,
+      whirlwindTick: 0,
       chatBubble: null,
       chatBubbleTimer: 0,
     };
@@ -564,19 +599,118 @@ export class TopDownXianxiaEngine {
   // ---------------------------------------------------------------------------
   // PUBLIC CONTROLS (100% TOUCH & MOBILE-LANDSCAPE NATIVE)
   // ---------------------------------------------------------------------------
-  public startGame(freshReset = false): void {
-    if (freshReset) {
-      clearSavedProgress();
-      this.applySave(createDefaultSave());
-      this.hasSavedProgress = false;
-    } else {
-      const saved = loadSavedProgress();
-      if (saved) this.applySave(saved);
-    }
+  public openSectSelect(): void {
+    this.joyX = 0;
+    this.joyY = 0;
+    this.activeNpcRole = null;
+    this.phase = 'sect_select';
+    this.syncBodyState();
+    this.emitHud(true);
+  }
+
+  public startWithSect(sectId: SectId): void {
+    clearSavedProgress();
+    this.applySave(createDefaultSave(sectId));
+    this.hasSavedProgress = false;
+    this.zoneId = 'thanh_van_chau';
+    this.zoneConfig = getZoneConfig(this.zoneId);
+    this.map = getWorldMap(this.zoneId);
+    this.wildlife.loadZone(this.zoneId);
+    this.network.switchZone(this.zoneId);
+    this.spawnAllWorldEnemies();
 
     this.joyX = 0;
     this.joyY = 0;
     this.player = this.createPlayer();
+    this.localMotion = createSecondaryMotionState(this.player.x, this.player.y);
+    this.projectiles = [];
+    this.drops = [];
+    this.bossTelegraphs = [];
+    this.vfx.clear();
+    this.tribulationTimer = 0;
+    this.activeNpcRole = null;
+    this.snapCameraToPlayer();
+
+    const sect = getSectConfig(this.sectId);
+    this.phase = 'playing';
+    this.syncBodyState();
+    this.showBanner(
+      `${sect.name.toUpperCase()} · NHẬP ĐẠO!`,
+      `${this.zoneConfig.name} · ${sect.shortName}`,
+      sectId === 'thunder' ? 'violet' : sectId === 'blade' ? 'crimson' : 'jade',
+      3.0
+    );
+    this.persist();
+    this.audio.playBreakthrough();
+    this.emitHud(true);
+  }
+
+  public switchSect(sectId: SectId): void {
+    if (this.sectId === sectId) {
+      this.activeNpcRole = null;
+      this.phase = 'playing';
+      this.syncBodyState();
+      this.emitHud(true);
+      return;
+    }
+
+    const p = this.player;
+    const hpRatio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
+    const mpRatio = p.maxMp > 0 ? p.mp / p.maxMp : 1;
+
+    this.sectId = sectId;
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
+    p.maxHp = derived.maxHp;
+    p.maxMp = derived.maxMp;
+    p.hp = Math.max(1, Math.min(derived.maxHp, Math.round(derived.maxHp * hpRatio)));
+    p.mp = Math.max(0, Math.min(derived.maxMp, Math.round(derived.maxMp * mpRatio)));
+    p.cdSwords = 0;
+    p.cdSwordRain = 0;
+    p.cdThunder = 0;
+    p.domainTimer = 0;
+    p.whirlwindTimer = 0;
+    p.shieldHp = 0;
+    p.maxShieldHp = 0;
+    p.shieldTimer = 0;
+    p.comboStep = 0;
+    p.animState = 'idle';
+
+    const sect = getSectConfig(sectId);
+    this.activeNpcRole = null;
+    this.phase = 'playing';
+    this.syncBodyState();
+    this.vfx.addRing(p.x, p.y, 120, sect.accentHex, 0.52, 0.2);
+    this.vfx.burst(p.x, p.y, 26, [sect.accentHex, sect.secondaryHex, '#ffffff'], 55, 190, 3.8, true);
+    this.vfx.addText(p.x, p.y - 44, `CHUYỂN PHÁI · ${sect.shortName.toUpperCase()}!`, sect.secondaryHex, 13);
+    this.showBanner(
+      `CHUYỂN SANG ${sect.name.toUpperCase()}`,
+      `Toàn bộ chiêu thức & ngoại hình đã đổi thành ${sect.shortName}`,
+      sectId === 'thunder' ? 'violet' : sectId === 'blade' ? 'crimson' : 'jade',
+      2.6
+    );
+    this.audio.playBreakthrough();
+    this.persist();
+    this.emitHud(true);
+  }
+
+  public startGame(freshReset = false): void {
+    if (freshReset) {
+      this.openSectSelect();
+      return;
+    }
+    const saved = loadSavedProgress();
+    if (saved) this.applySave(saved);
+
+    this.zoneConfig = getZoneConfig(this.zoneId);
+    this.map = getWorldMap(this.zoneId);
+    this.wildlife.loadZone(this.zoneId);
+    this.network.switchZone(this.zoneId);
+    this.spawnAllWorldEnemies();
+
+    this.joyX = 0;
+    this.joyY = 0;
+    this.player = this.createPlayer();
+    this.localMotion = createSecondaryMotionState(this.player.x, this.player.y);
     this.projectiles = [];
     this.drops = [];
     this.bossTelegraphs = [];
@@ -619,6 +753,7 @@ export class TopDownXianxiaEngine {
     this.zoneId = targetZone;
     this.zoneConfig = getZoneConfig(targetZone);
     this.map = getWorldMap(targetZone);
+    this.wildlife.loadZone(targetZone);
 
     this.joyX = 0;
     this.joyY = 0;
@@ -661,7 +796,7 @@ export class TopDownXianxiaEngine {
   }
 
   public reviveAtTown(): void {
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     this.player.hp = derived.maxHp;
     this.player.maxHp = derived.maxHp;
     this.player.mp = derived.maxMp;
@@ -764,29 +899,214 @@ export class TopDownXianxiaEngine {
 
     const cancelledMeditate = p.animState === 'meditate';
     if (cancelledMeditate) p.animState = 'idle';
-    const domainBoost = p.domainTimer > 0 ? 0.65 : 1;
+    const domainBoost =
+      p.domainTimer > 0 ? (this.sectId === 'blade' ? 0.56 : 0.65) : 1;
     p.comboStep = ((p.comboStep + 1) % 3) as 0 | 1 | 2;
     const isThirdHit = p.comboStep === 2;
-    p.attackCooldown = (isThirdHit ? 0.31 : 0.24) * domainBoost;
+    p.attackCooldown =
+      (this.sectId === 'blade'
+        ? isThirdHit
+          ? 0.34
+          : 0.27
+        : this.sectId === 'thunder'
+          ? isThirdHit
+            ? 0.3
+            : 0.23
+          : isThirdHit
+            ? 0.31
+            : 0.24) * domainBoost;
     p.comboResetTimer = 1.25;
     p.animState = 'attack';
-    p.animDuration = isThirdHit ? 0.25 : 0.19;
+    p.animDuration = isThirdHit ? 0.26 : 0.19;
     p.animTimer = p.animDuration;
 
-    const aimAngle = this.getAutoAimAngle(260);
+    const aimRange = this.sectId === 'thunder' ? 330 : 260;
+    const aimAngle = this.getAutoAimAngle(aimRange);
     p.aimAngle = aimAngle;
     p.facing = vectorToDirection4(Math.cos(aimAngle), Math.sin(aimAngle), p.facing);
 
-    // 3rd Hit martial micro-lunge forward!
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
+    const realm = getRealmConfig(this.realmLevel);
+
+    // -----------------------------------------------------------------------
+    // SECT 2: CỬU TIÊU LÔI ĐIỆN (LÔI TU) — Ranged Lightning Bolts + Hit 3 Chain Lightning!
+    // -----------------------------------------------------------------------
+    if (this.sectId === 'thunder') {
+      if (!isThirdHit) {
+        this.audio.playSlash(((p.comboStep + 1) as 1 | 2 | 3));
+        const boltDmg = Math.round((p.comboStep === 1 ? 24 : 21) * derived.attackMult);
+        this.projectiles.push({
+          id: this.nextId++,
+          fromPlayer: true,
+          fromRemote: false,
+          kind: 'thunder_bolt',
+          x: p.x + Math.cos(aimAngle) * 16,
+          y: p.y + Math.sin(aimAngle) * 16,
+          vx: Math.cos(aimAngle) * 520,
+          vy: Math.sin(aimAngle) * 520,
+          speed: 520,
+          damage: boltDmg,
+          radius: 14,
+          color: '#c084fc',
+          life: 0.65,
+          targetEnemyId: null,
+          homing: false,
+        });
+        this.vfx.burst(
+          p.x + Math.cos(aimAngle) * 16,
+          p.y - 10 + Math.sin(aimAngle) * 10,
+          6,
+          ['#c084fc', '#fde047', '#ffffff'],
+          35,
+          110,
+          2.6,
+          true
+        );
+      } else {
+        // Hit 3: Chain Lightning bouncing across up to 3 nearby enemies!
+        this.audio.playThunder();
+        const primary = this.findNearestHostileEnemy(300);
+        const chainDmg = Math.round(35 * derived.attackMult);
+        if (primary) {
+          const hitChain: WorldEnemy[] = [primary];
+          let prevX = p.x;
+          let prevY = p.y - 14;
+          let cur: WorldEnemy | null = primary;
+          while (cur && hitChain.length <= 3) {
+            const crit = Math.random() < derived.critChance || hitChain.length === 1;
+            const dmg = Math.round(chainDmg * (crit ? 1.4 : 1) * (hitChain.length === 1 ? 1 : 0.82));
+            const dx = cur.x - prevX;
+            const dy = cur.y - prevY;
+            const d = Math.hypot(dx, dy) || 1;
+            this.vfx.addLightning(prevX, prevY, cur.x, cur.y - 12, '#c084fc', false, 0.3);
+            this.vfx.addLightning(prevX, prevY, cur.x, cur.y - 12, '#fde047', false, 0.22);
+            this.damageEnemy(cur, dmg, crit, true, { x: dx / d, y: dy / d }, 185);
+            prevX = cur.x;
+            prevY = cur.y - 12;
+
+            if (hitChain.length >= 3) break;
+            let nextHop: WorldEnemy | null = null;
+            let bestDist = 175;
+            for (const cand of this.enemies) {
+              if (!cand.alive || hitChain.includes(cand)) continue;
+              const cd = Math.hypot(cand.x - cur.x, cand.y - cur.y);
+              if (cd < bestDist) {
+                bestDist = cd;
+                nextHop = cand;
+              }
+            }
+            if (nextHop) hitChain.push(nextHop);
+            cur = nextHop;
+          }
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.032);
+          this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.22);
+          p.daoIntent = Math.min(100, p.daoIntent + 10);
+          p.mp = Math.min(p.maxMp, p.mp + 5);
+        } else {
+          // Whiff lightning arc forward so player feels immediate punch
+          const tx = p.x + Math.cos(aimAngle) * 155;
+          const ty = p.y + Math.sin(aimAngle) * 155;
+          this.vfx.addLightning(p.x, p.y - 12, tx, ty - 12, '#c084fc', false, 0.28);
+          this.vfx.addRing(tx, ty, 42, '#c084fc', 0.25);
+        }
+      }
+      if (cancelledMeditate) this.emitHud(true);
+      return;
+    }
+
+    // -----------------------------------------------------------------------
+    // SECT 3: HUYẾT SÁT ĐAO MÔN (ĐAO TU) — Wide Heavy Fiery Arcs + Hit 3 Slam Heal!
+    // -----------------------------------------------------------------------
+    if (this.sectId === 'blade') {
+      if (isThirdHit) {
+        this.moveWithWorldCollision(p, Math.cos(aimAngle) * 20, Math.sin(aimAngle) * 20, 13);
+        this.vfx.addDust(p.x, p.y, this.getDustBiomeAt(p.x, p.y));
+      }
+
+      const baseDmg = isThirdHit ? 42 : p.comboStep === 1 ? 28 : 25;
+      const reach = isThirdHit ? 116 : 96;
+      const slamX = p.x + Math.cos(aimAngle) * (isThirdHit ? 26 : 16);
+      const slamY = p.y + Math.sin(aimAngle) * (isThirdHit ? 26 : 16);
+
+      this.audio.playSlash(((p.comboStep + 1) as 1 | 2 | 3));
+      this.vfx.addSlash(
+        slamX,
+        slamY,
+        aimAngle,
+        reach * (isThirdHit ? 0.8 : 0.75),
+        isThirdHit ? '#ef4444' : '#f97316',
+        '#fef08a',
+        isThirdHit ? 'spin360' : p.comboStep === 1 ? 'right' : 'left'
+      );
+
+      if (isThirdHit) {
+        this.vfx.addRing(slamX, slamY, 102, '#ef4444', 0.34, 0.16);
+        this.vfx.addRing(slamX, slamY, 64, '#fb923c', 0.26, 0.12);
+        this.vfx.burst(slamX, slamY, 18, ['#ef4444', '#fb923c', '#fde047'], 50, 175, 3.6, true);
+      }
+
+      // Huyết Ma Lãnh Địa passive: EVERY basic slash explodes in a fiery shockwave!
+      const domainExplosion = p.domainTimer > 0;
+      if (domainExplosion) {
+        this.vfx.addRing(slamX, slamY, 92, '#dc2626', 0.28, 0.14);
+        this.vfx.burst(slamX, slamY, 12, ['#dc2626', '#fb923c', '#fde047'], 55, 165, 3.2, true);
+      }
+
+      let landed = false;
+      let landedCrit = false;
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const distToSlam = Math.hypot(e.x - slamX, e.y - slamY);
+        const inHit =
+          (dist <= reach + e.radius &&
+            (isThirdHit || Math.abs(this.angleDiff(Math.atan2(dy, dx), aimAngle)) <= 1.52 || dist < 40)) ||
+          (domainExplosion && distToSlam <= 96 + e.radius);
+        if (inHit) {
+          const crit = Math.random() < derived.critChance || isThirdHit;
+          const dmg = Math.round(
+            baseDmg * derived.attackMult * (crit ? 1.5 : 1) * (domainExplosion ? 1.2 : 1)
+          );
+          const kbDir =
+            dist > 1 ? { x: dx / dist, y: dy / dist } : { x: Math.cos(aimAngle), y: Math.sin(aimAngle) };
+          this.damageEnemy(e, dmg, crit, true, kbDir, isThirdHit ? 350 : 210);
+          landed = true;
+          if (crit) landedCrit = true;
+        }
+      }
+
+      this.tryPvpMelee(aimAngle, reach, Math.round(baseDmg * derived.attackMult));
+
+      if (landed) {
+        if (isThirdHit) {
+          // Hit 3 Huyết Hấp lifesteal!
+          const heal = Math.max(8, Math.round(p.maxHp * 0.06));
+          p.hp = Math.min(p.maxHp, p.hp + heal);
+          this.vfx.addText(p.x, p.y - 42, `+${heal} HP`, '#4ade80', 12);
+        }
+        if (isThirdHit || landedCrit) {
+          this.hitstopTimer = Math.max(this.hitstopTimer, isThirdHit ? 0.042 : 0.034);
+        }
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + (isThirdHit ? 0.34 : landedCrit ? 0.22 : 0.14));
+        p.daoIntent = Math.min(100, p.daoIntent + (isThirdHit ? 10 : 7));
+        p.mp = Math.min(p.maxMp, p.mp + 4);
+      }
+      if (cancelledMeditate) this.emitHud(true);
+      return;
+    }
+
+    // -----------------------------------------------------------------------
+    // SECT 1: THANH VÂN KIẾM TÔNG (KIẾM TU) — Classic Crisp 3-Hit Sword Combo
+    // -----------------------------------------------------------------------
     if (isThirdHit) {
       this.moveWithWorldCollision(p, Math.cos(aimAngle) * 16, Math.sin(aimAngle) * 16, 13);
       this.vfx.addDust(p.x, p.y, this.getDustBiomeAt(p.x, p.y));
     }
 
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
     const baseDmg = isThirdHit ? 36 : p.comboStep === 1 ? 24 : 22;
     const reach = isThirdHit ? 96 : 78;
-    const realm = getRealmConfig(this.realmLevel);
 
     this.audio.playSlash(((p.comboStep + 1) as 1 | 2 | 3));
     this.vfx.addSlash(
@@ -802,7 +1122,6 @@ export class TopDownXianxiaEngine {
       this.vfx.addRing(p.x, p.y, 74, '#facc15', 0.28, 0.1);
     }
 
-    // Hit enemies in front arc (or full 360° whirlwind on Hit 3!)
     let landed = false;
     let landedCrit = false;
     for (const e of this.enemies) {
@@ -822,11 +1141,9 @@ export class TopDownXianxiaEngine {
       }
     }
 
-    // PvP check against online cultivators when Đồ Sát is enabled outside safe zone
     this.tryPvpMelee(aimAngle, reach, Math.round(baseDmg * derived.attackMult));
 
     if (landed) {
-      // Crisp micro hit-stop (~32–38ms on 3rd hit or Crit; input stays 100% responsive!)
       if (isThirdHit || landedCrit) {
         this.hitstopTimer = Math.max(this.hitstopTimer, isThirdHit ? 0.038 : 0.032);
       }
@@ -849,9 +1166,12 @@ export class TopDownXianxiaEngine {
     }
 
     if (p.animState === 'meditate') p.animState = 'idle';
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     const realm = getRealmConfig(this.realmLevel);
 
+    // -----------------------------------------------------------------------
+    // SKILL 1 ('swords' slot)
+    // -----------------------------------------------------------------------
     if (skillId === 'swords') {
       if (p.cdSwords > 0 || p.mp < SKILL_MP_COSTS.swords) return;
       p.cdSwords = SKILL_COOLDOWNS.swords;
@@ -862,6 +1182,68 @@ export class TopDownXianxiaEngine {
       const aim = this.getAutoAimAngle(360);
       p.aimAngle = aim;
       p.facing = vectorToDirection4(Math.cos(aim), Math.sin(aim), p.facing);
+
+      if (this.sectId === 'thunder') {
+        // Lôi Cầu Truy Kích — 3 slow homing AoE exploding lightning orbs!
+        const target = this.findNearestHostileEnemy(400);
+        this.audio.playThunder();
+        for (let i = 0; i < 3; i++) {
+          const spread = (i - 1) * 0.44;
+          const a = aim + spread;
+          this.projectiles.push({
+            id: this.nextId++,
+            fromPlayer: true,
+            fromRemote: false,
+            kind: 'thunder_orb',
+            x: p.x + Math.cos(a) * 18,
+            y: p.y + Math.sin(a) * 18,
+            vx: Math.cos(a) * 225,
+            vy: Math.sin(a) * 225,
+            speed: 245,
+            damage: Math.round(32 * derived.attackMult),
+            radius: 15,
+            color: '#a855f7',
+            life: 2.3,
+            targetEnemyId: target?.id ?? null,
+            homing: true,
+            aoeRadius: 78,
+          });
+        }
+        this.vfx.addRing(p.x, p.y, 48, '#c084fc', 0.32);
+        this.vfx.addText(p.x, p.y - 38, 'LÔI CẦU TRUY KÍCH!', '#e9d5ff', 12);
+        this.emitHud(true);
+        return;
+      }
+
+      if (this.sectId === 'blade') {
+        // Liệt Hỏa Đao Mang — Huge piercing fiery crescent wave slicing through a line!
+        this.audio.playSlash(3);
+        this.projectiles.push({
+          id: this.nextId++,
+          fromPlayer: true,
+          fromRemote: false,
+          kind: 'blade_wave',
+          x: p.x + Math.cos(aim) * 24,
+          y: p.y + Math.sin(aim) * 24,
+          vx: Math.cos(aim) * 370,
+          vy: Math.sin(aim) * 370,
+          speed: 370,
+          damage: Math.round(48 * derived.attackMult),
+          radius: 38,
+          color: '#f97316',
+          life: 1.05,
+          targetEnemyId: null,
+          homing: false,
+          piercing: true,
+          hitIds: new Set<string>(),
+        });
+        this.vfx.addRing(p.x, p.y, 52, '#f97316', 0.3);
+        this.vfx.addText(p.x, p.y - 38, 'LIỆT HỎA ĐAO MANG!', '#fed7aa', 12);
+        this.emitHud(true);
+        return;
+      }
+
+      // Kiếm Tu: Ngự Kiếm Truy Hồn
       const count = 3 + Math.min(2, this.realmLevel);
       const target = this.findNearestHostileEnemy(380);
       this.audio.playSkillSwords();
@@ -891,6 +1273,9 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    // -----------------------------------------------------------------------
+    // SKILL 2 ('sword_rain' slot — Trúc Cơ)
+    // -----------------------------------------------------------------------
     if (skillId === 'sword_rain') {
       if (p.cdSwordRain > 0 || p.mp < SKILL_MP_COSTS.sword_rain) return;
       p.cdSwordRain = SKILL_COOLDOWNS.sword_rain;
@@ -902,6 +1287,49 @@ export class TopDownXianxiaEngine {
       const aim = this.getAutoAimAngle(360);
       p.aimAngle = aim;
       p.facing = vectorToDirection4(Math.cos(aim), Math.sin(aim), p.facing);
+
+      if (this.sectId === 'thunder') {
+        // Cửu Thiên Thần Lôi — Colossal purple sky lightning pillar + stun!
+        const tx = target ? target.x : p.x + Math.cos(aim) * 145;
+        const ty = target ? target.y : p.y + Math.sin(aim) * 145;
+        this.vfx.addLightning(tx, ty - 290, tx, ty, '#a855f7', true, 0.55);
+        this.vfx.addLightning(tx - 8, ty - 290, tx + 4, ty, '#fde047', true, 0.46);
+        this.vfx.addLightning(tx + 8, ty - 290, tx - 4, ty, '#ffffff', false, 0.38);
+        this.vfx.addRing(tx, ty, 114, '#c084fc', 0.5, 0.24);
+        this.vfx.addRing(tx, ty, 70, '#fde047', 0.38, 0.16);
+        this.vfx.burst(tx, ty, 28, ['#c084fc', '#fde047', '#ffffff'], 65, 220, 4, true);
+        this.audio.playThunder();
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.45);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.038);
+
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          const dx = e.x - tx;
+          const dy = e.y - ty;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= 114 + e.radius) {
+            e.stunTimer = Math.max(e.stunTimer, e.isBoss ? 1.1 : 2.2);
+            const dir = dist > 1 ? { x: dx / dist, y: dy / dist } : { x: 0, y: 1 };
+            this.damageEnemy(e, Math.round(78 * derived.attackMult), true, true, dir, 260);
+          }
+        }
+        this.vfx.addText(tx, ty - 48, 'CỬU THIÊN THẦN LÔI!', '#e9d5ff', 13);
+        this.emitHud(true);
+        return;
+      }
+
+      if (this.sectId === 'blade') {
+        // Toàn Phong Hỏa Đao — 1.5s spinning fiery whirlwind pulling mobs gently inward!
+        p.whirlwindTimer = 1.5;
+        p.whirlwindTick = 0.04;
+        this.audio.playDomainExpansion();
+        this.vfx.addRing(p.x, p.y, 125, '#f97316', 0.42, 0.18);
+        this.vfx.addText(p.x, p.y - 42, 'TOÀN PHONG HỎA ĐAO!', '#fed7aa', 13);
+        this.emitHud(true);
+        return;
+      }
+
+      // Kiếm Tu: Vạn Kiếm Quy Tông
       const tx = target ? target.x : p.x + Math.cos(aim) * 130;
       const ty = target ? target.y : p.y + Math.sin(aim) * 130;
       this.vfx.addSwordRainZone(tx, ty, 96, Math.round(34 * derived.attackMult), true, '#38bdf8');
@@ -911,6 +1339,9 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    // -----------------------------------------------------------------------
+    // SKILL 3 ('thunder_chain' slot)
+    // -----------------------------------------------------------------------
     if (skillId === 'thunder_chain') {
       if (p.cdThunder > 0 || p.mp < SKILL_MP_COSTS.thunder_chain) return;
       p.cdThunder = SKILL_COOLDOWNS.thunder_chain;
@@ -925,6 +1356,98 @@ export class TopDownXianxiaEngine {
       p.facing = vectorToDirection4(Math.cos(aim), Math.sin(aim), p.facing);
       const oldX = p.x;
       const oldY = p.y;
+
+      if (this.sectId === 'thunder') {
+        // Lôi Quang Độn — Transform into lightning dashing 165px leaving electric trail!
+        const destX = p.x + Math.cos(aim) * 165;
+        const destY = p.y + Math.sin(aim) * 165;
+        for (let step = 1; step <= 6; step++) {
+          const sx = oldX + ((destX - oldX) * step) / 6;
+          const sy = oldY + ((destY - oldY) * step) / 6;
+          if (!isPointBlockedByTerrain(sx, sy, this.map)) {
+            const safe = resolvePropCollisions(sx, sy, 14, this.map.props);
+            p.x = safe.x;
+            p.y = safe.y;
+          }
+        }
+        p.invulnTimer = Math.max(p.invulnTimer, 0.42);
+        this.vfx.addLightning(oldX, oldY - 12, p.x, p.y - 12, '#c084fc', true, 0.48);
+        this.vfx.addLightning(oldX, oldY - 18, p.x, p.y - 6, '#fde047', false, 0.42);
+        this.vfx.addRing(oldX, oldY, 55, '#c084fc', 0.35);
+        this.vfx.addRing(p.x, p.y, 75, '#fde047', 0.35);
+        this.audio.playThunder();
+
+        // Damage all enemies along the lightning path!
+        const segDx = p.x - oldX;
+        const segDy = p.y - oldY;
+        const segLenSq = Math.max(1, segDx * segDx + segDy * segDy);
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          const t = Math.max(0, Math.min(1, ((e.x - oldX) * segDx + (e.y - oldY) * segDy) / segLenSq));
+          const projX = oldX + segDx * t;
+          const projY = oldY + segDy * t;
+          const dist = Math.hypot(e.x - projX, e.y - projY);
+          if (dist <= 62 + e.radius) {
+            e.stunTimer = Math.max(e.stunTimer, e.isBoss ? 0.6 : 1.5);
+            this.vfx.addLightning(projX, projY - 10, e.x, e.y - 10, '#fde047', false, 0.28);
+            this.damageEnemy(e, Math.round(48 * derived.attackMult), true, true, { x: Math.cos(aim), y: Math.sin(aim) }, 220);
+          }
+        }
+        this.vfx.addText(p.x, p.y - 38, 'LÔI QUANG ĐỘN!', '#e9d5ff', 12);
+        this.emitHud(true);
+        return;
+      }
+
+      if (this.sectId === 'blade') {
+        // Bá Thể Xung Phong — Heavy forward charge knocking mobs aside + Qi Shield!
+        const destX = p.x + Math.cos(aim) * 145;
+        const destY = p.y + Math.sin(aim) * 145;
+        for (let step = 1; step <= 6; step++) {
+          const sx = oldX + ((destX - oldX) * step) / 6;
+          const sy = oldY + ((destY - oldY) * step) / 6;
+          if (!isPointBlockedByTerrain(sx, sy, this.map)) {
+            const safe = resolvePropCollisions(sx, sy, 14, this.map.props);
+            p.x = safe.x;
+            p.y = safe.y;
+          }
+        }
+        const shieldAmt = Math.round(p.maxHp * 0.35);
+        p.shieldHp = shieldAmt;
+        p.maxShieldHp = shieldAmt;
+        p.shieldTimer = 5.5;
+        p.invulnTimer = Math.max(p.invulnTimer, 0.35);
+        this.audio.playHit(true);
+        this.vfx.addRing(p.x, p.y, 108, '#fb923c', 0.42, 0.18);
+        this.vfx.burst(p.x, p.y, 22, ['#ef4444', '#fb923c', '#fde047'], 55, 195, 3.6, true);
+
+        const segDx = p.x - oldX;
+        const segDy = p.y - oldY;
+        const segLenSq = Math.max(1, segDx * segDx + segDy * segDy);
+        let hitAny = false;
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          const t = Math.max(0, Math.min(1, ((e.x - oldX) * segDx + (e.y - oldY) * segDy) / segLenSq));
+          const projX = oldX + segDx * t;
+          const projY = oldY + segDy * t;
+          const dist = Math.hypot(e.x - projX, e.y - projY);
+          if (dist <= 78 + e.radius) {
+            const kdx = e.x - projX;
+            const kdy = e.y - projY;
+            const kd = Math.hypot(kdx, kdy) || 1;
+            this.damageEnemy(e, Math.round(45 * derived.attackMult), true, true, { x: kdx / kd, y: kdy / kd }, 370);
+            hitAny = true;
+          }
+        }
+        if (hitAny) {
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.036);
+          this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.32);
+        }
+        this.vfx.addText(p.x, p.y - 40, `BÁ THỂ XUNG PHONG · +${shieldAmt} GIÁP!`, '#fed7aa', 12);
+        this.emitHud(true);
+        return;
+      }
+
+      // Kiếm Tu: Lôi Độn · Tỏa Tiên
       const destX = target ? target.x - Math.cos(aim) * 44 : p.x + Math.cos(aim) * 130;
       const destY = target ? target.y - Math.sin(aim) * 44 : p.y + Math.sin(aim) * 130;
 
@@ -938,7 +1461,6 @@ export class TopDownXianxiaEngine {
       this.vfx.addRing(p.x, p.y, 115, '#c084fc', 0.4, 0.15);
       this.audio.playThunder();
 
-      // Lightning damage + golden sealing chains + strong radial knockback!
       let hitAny = false;
       for (const e of this.enemies) {
         if (!e.alive) continue;
@@ -962,6 +1484,9 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    // -----------------------------------------------------------------------
+    // ULTIMATE ('taiji_domain' slot — Kim Đan)
+    // -----------------------------------------------------------------------
     if (skillId === 'taiji_domain') {
       if (p.daoIntent < 100) {
         this.vfx.addText(p.x, p.y - 36, 'Chưa đủ 100% Đạo Ý!', '#fde047', 12);
@@ -978,21 +1503,29 @@ export class TopDownXianxiaEngine {
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.04);
       this.shakeTrauma = 0.65;
       this.audio.playDomainExpansion();
-      this.vfx.addRing(p.x, p.y, 185, '#facc15', 0.55, 0.2);
 
-      // Initial Kiếm Vực shockwave pushes back surrounding normal monsters!
+      const ringColor =
+        this.sectId === 'thunder' ? '#c084fc' : this.sectId === 'blade' ? '#ef4444' : '#facc15';
+      this.vfx.addRing(p.x, p.y, 195, ringColor, 0.55, 0.2);
+
       for (const e of this.enemies) {
         if (!e.alive) continue;
         const dx = e.x - p.x;
         const dy = e.y - p.y;
         const dist = Math.hypot(dx, dy);
-        if (dist <= 185 + e.radius) {
+        if (dist <= 190 + e.radius) {
           const dir = dist > 1 ? { x: dx / dist, y: dy / dist } : { x: 1, y: 0 };
-          this.damageEnemy(e, Math.round(32 * derived.attackMult), true, true, dir, 330);
+          this.damageEnemy(e, Math.round(35 * derived.attackMult), true, true, dir, 330);
         }
       }
 
-      this.showBanner('MỞ KIẾM VỰC · THÁI CỰC TRẬN!', 'Tăng tốc đánh & tự phóng kiếm khí trong 6 giây', 'gold', 2.2);
+      if (this.sectId === 'thunder') {
+        this.showBanner('MỞ LÔI TRÌ LÃNH ĐỊA!', 'Thiên Lôi giáng xuống liên tục trong 6 giây', 'violet', 2.4);
+      } else if (this.sectId === 'blade') {
+        this.showBanner('MỞ HUYẾT MA LÃNH ĐỊA!', 'Cuồng tốc & mỗi đòn đao bùng nổ hỏa chấn 6 giây', 'crimson', 2.4);
+      } else {
+        this.showBanner('MỞ KIẾM VỰC · THÁI CỰC TRẬN!', 'Tăng tốc đánh & tự phóng kiếm khí trong 6 giây', 'gold', 2.2);
+      }
       this.emitHud(true);
     }
   }
@@ -1098,7 +1631,7 @@ export class TopDownXianxiaEngine {
     if (this.spiritStones < cost) return;
     this.spiritStones -= cost;
     this.upgrades = { ...this.upgrades, [id]: cur + 1 };
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     const hpDiff = derived.maxHp - this.player.maxHp;
     this.player.maxHp = derived.maxHp;
     this.player.maxMp = derived.maxMp;
@@ -1157,7 +1690,10 @@ export class TopDownXianxiaEngine {
     this.lastTimestamp = ts;
 
     const isStaticModal =
-      this.phase === 'world_map' || this.phase === 'paused' || this.phase === 'npc';
+      this.phase === 'world_map' ||
+      this.phase === 'paused' ||
+      this.phase === 'npc' ||
+      this.phase === 'sect_select';
 
     if (!isStaticModal) {
       this.worldTime += dt;
@@ -1199,6 +1735,7 @@ export class TopDownXianxiaEngine {
       dt
     );
     this.syncRemoteSecondaryMotion(dt, false);
+    this.wildlife.update(dt, this.player.x, this.player.y, this.worldTime);
     this.updateAmbientParticles(dt, this.zoneConfig.defaultAmbient);
     this.cameraX = Math.max(
       0,
@@ -1319,6 +1856,7 @@ export class TopDownXianxiaEngine {
     this.updateFallingSwords(dt);
     this.updateProjectiles(dt);
     this.updateDrops(dt);
+    this.wildlife.update(dt, this.player.x, this.player.y, this.worldTime);
     this.vfx.update(dt);
     const pRegion = getRegionAt(this.player.x, this.player.y, this.zoneId);
     this.updateAmbientParticles(dt, pRegion.ambient);
@@ -1326,7 +1864,7 @@ export class TopDownXianxiaEngine {
 
   private updateLocalPlayer(dt: number): void {
     const p = this.player;
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     p.maxHp = derived.maxHp;
     p.maxMp = derived.maxMp;
 
@@ -1339,6 +1877,13 @@ export class TopDownXianxiaEngine {
     p.cdThunder = Math.max(0, p.cdThunder - dt);
     p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+    if (p.shieldTimer > 0) {
+      p.shieldTimer -= dt;
+      if (p.shieldTimer <= 0) {
+        p.shieldHp = 0;
+        p.maxShieldHp = 0;
+      }
+    }
     if (p.chatBubbleTimer > 0) {
       p.chatBubbleTimer -= dt;
       if (p.chatBubbleTimer <= 0) p.chatBubble = null;
@@ -1351,33 +1896,100 @@ export class TopDownXianxiaEngine {
       p.hp = Math.min(p.maxHp, p.hp + 12 * dt);
     }
 
-    // Active Ultimate Domain: Thái Cực Kiếm Vực (auto-fires sword Qi at enemies inside!)
+    // Active Đao Tu Whirlwind (Toàn Phong Hỏa Đao) — spins 1.5s, gently pulls mobs inward & slashes!
+    if (p.whirlwindTimer > 0) {
+      p.whirlwindTimer = Math.max(0, p.whirlwindTimer - dt);
+      p.whirlwindTick -= dt;
+      if (p.whirlwindTick <= 0) {
+        p.whirlwindTick = 0.22;
+        const spinAng = this.worldTime * 14;
+        this.vfx.addSlash(p.x, p.y, spinAng, 86, '#ef4444', '#fde047', 'spin360');
+        this.vfx.addRing(p.x, p.y, 108, '#fb923c', 0.22, 0.1);
+        this.audio.playSlash(2);
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          const dx = p.x - e.x;
+          const dy = p.y - e.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= 148 + e.radius) {
+            if (!e.isBoss && dist > 38) {
+              const pull = Math.min(26, dist - 32);
+              this.moveWithWorldCollision(e, (dx / dist) * pull, (dy / dist) * pull, e.radius * 0.8);
+            }
+            if (dist <= 118 + e.radius) {
+              const crit = Math.random() < derived.critChance;
+              this.damageEnemy(e, Math.round(24 * derived.attackMult * (crit ? 1.4 : 1)), crit, true);
+            }
+          }
+        }
+      }
+    }
+
+    // Active Ultimate Domain per Sect (6 seconds)
     if (p.domainTimer > 0) {
       p.domainTimer = Math.max(0, p.domainTimer - dt);
       p.domainAttackTick -= dt;
       if (p.domainAttackTick <= 0) {
-        p.domainAttackTick = 0.42;
-        const target = this.findNearestHostileEnemy(210);
-        if (target) {
-          const ang = Math.atan2(target.y - p.y, target.x - p.x);
-          this.projectiles.push({
-            id: this.nextId++,
-            fromPlayer: true,
-            fromRemote: false,
-            kind: 'flying_sword',
-            x: p.x + Math.cos(ang) * 20,
-            y: p.y + Math.sin(ang) * 20,
-            vx: Math.cos(ang) * 440,
-            vy: Math.sin(ang) * 440,
-            speed: 460,
-            damage: Math.round(24 * derived.attackMult),
-            radius: 14,
-            color: '#facc15',
-            life: 0.9,
-            targetEnemyId: target.id,
-            homing: true,
-          });
-          this.vfx.addSlash(target.x, target.y, ang, 38, '#facc15', '#5eead4');
+        if (this.sectId === 'thunder') {
+          // Lôi Trì Lãnh Địa: sky lightning strikes random enemy inside domain every 0.45s!
+          p.domainAttackTick = 0.45;
+          const inside = this.enemies.filter(
+            (e) => e.alive && Math.hypot(e.x - p.x, e.y - p.y) <= 215
+          );
+          if (inside.length > 0) {
+            const target = inside[Math.floor(Math.random() * inside.length)];
+            this.vfx.addLightning(target.x, target.y - 230, target.x, target.y, '#c084fc', false, 0.34);
+            this.vfx.addLightning(target.x + 4, target.y - 230, target.x, target.y, '#fde047', false, 0.25);
+            this.vfx.addRing(target.x, target.y, 52, '#c084fc', 0.28, 0.14);
+            this.audio.playThunder();
+            this.damageEnemy(target, Math.round(34 * derived.attackMult), Math.random() < 0.35, true);
+          }
+        } else if (this.sectId === 'blade') {
+          // Huyết Ma Lãnh Địa: rising hellfire embers + passive burn pulse around caster
+          p.domainAttackTick = 0.4;
+          const ang = Math.random() * Math.PI * 2;
+          const r = 30 + Math.random() * 145;
+          this.vfx.burst(
+            p.x + Math.cos(ang) * r,
+            p.y + Math.sin(ang) * r * 0.72,
+            5,
+            ['#ef4444', '#fb923c', '#fde047'],
+            25,
+            85,
+            3,
+            true
+          );
+          for (const e of this.enemies) {
+            if (!e.alive) continue;
+            if (Math.hypot(e.x - p.x, e.y - p.y) <= 180 + e.radius) {
+              this.damageEnemy(e, Math.round(14 * derived.attackMult), false, true);
+            }
+          }
+        } else {
+          // Thái Cực Kiếm Vực: auto-fires golden flying sword at enemies inside!
+          p.domainAttackTick = 0.42;
+          const target = this.findNearestHostileEnemy(210);
+          if (target) {
+            const ang = Math.atan2(target.y - p.y, target.x - p.x);
+            this.projectiles.push({
+              id: this.nextId++,
+              fromPlayer: true,
+              fromRemote: false,
+              kind: 'flying_sword',
+              x: p.x + Math.cos(ang) * 20,
+              y: p.y + Math.sin(ang) * 20,
+              vx: Math.cos(ang) * 440,
+              vy: Math.sin(ang) * 440,
+              speed: 460,
+              damage: Math.round(24 * derived.attackMult),
+              radius: 14,
+              color: '#facc15',
+              life: 0.9,
+              targetEnemyId: target.id,
+              homing: true,
+            });
+            this.vfx.addSlash(target.x, target.y, ang, 38, '#facc15', '#5eead4');
+          }
         }
       }
     }
@@ -1549,6 +2161,7 @@ export class TopDownXianxiaEngine {
       facing: p.facing,
       animState: p.animState,
       realmLevel: this.realmLevel,
+      sectId: this.sectId,
       hp: Math.round(p.hp),
       maxHp: Math.round(p.maxHp),
       pvpMode: this.combatMode,
@@ -1564,7 +2177,7 @@ export class TopDownXianxiaEngine {
     }
     this.tuVi = Math.max(0, this.tuVi - cur.tuViRequired);
     this.realmLevel = next.level;
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     this.player.maxHp = derived.maxHp;
     this.player.maxMp = derived.maxMp;
     this.player.hp = derived.maxHp;
@@ -2178,14 +2791,73 @@ export class TopDownXianxiaEngine {
     });
     this.syncRemoteSecondaryMotion(dt, true);
 
-    // Render/apply remote cultivator skills visibly in the shared world!
+    // Render/apply remote cultivator skills visibly in the shared world matching their sect!
     for (const bot of this.network.getRemotePlayers()) {
       const seenSeq = this.botLastSkillSeqSeen.get(bot.id) ?? 0;
       if (bot.lastSkillSeq > seenSeq && bot.lastSkillTarget && bot.lastSkillId) {
         this.botLastSkillSeqSeen.set(bot.id, bot.lastSkillSeq);
         const realm = getRealmConfig(bot.realmLevel);
         const ang = Math.atan2(bot.lastSkillTarget.y - bot.y, bot.lastSkillTarget.x - bot.x);
-        if (bot.lastSkillId === 'sword_rain') {
+
+        if (bot.sectId === 'thunder') {
+          if (bot.lastSkillId === 'sword_rain') {
+            this.vfx.addLightning(
+              bot.lastSkillTarget.x,
+              bot.lastSkillTarget.y - 230,
+              bot.lastSkillTarget.x,
+              bot.lastSkillTarget.y,
+              '#c084fc',
+              false,
+              0.38
+            );
+            this.vfx.addRing(bot.lastSkillTarget.x, bot.lastSkillTarget.y, 68, '#c084fc', 0.34, 0.16);
+            for (const e of this.enemies) {
+              if (e.alive && Math.hypot(e.x - bot.lastSkillTarget.x, e.y - bot.lastSkillTarget.y) <= 78 + e.radius) {
+                this.damageEnemy(e, 22 + bot.realmLevel * 7, false, false);
+              }
+            }
+          } else {
+            this.projectiles.push({
+              id: this.nextId++,
+              fromPlayer: false,
+              fromRemote: true,
+              kind: 'thunder_orb',
+              x: bot.x,
+              y: bot.y,
+              vx: Math.cos(ang) * 260,
+              vy: Math.sin(ang) * 260,
+              speed: 260,
+              damage: 18 + bot.realmLevel * 5,
+              radius: 13,
+              color: '#a855f7',
+              life: 1.5,
+              targetEnemyId: null,
+              homing: false,
+              aoeRadius: 62,
+            });
+          }
+        } else if (bot.sectId === 'blade') {
+          this.vfx.addSlash(bot.x + Math.cos(ang) * 18, bot.y + Math.sin(ang) * 18, ang, 62, '#ef4444', '#fde047');
+          this.projectiles.push({
+            id: this.nextId++,
+            fromPlayer: false,
+            fromRemote: true,
+            kind: 'blade_wave',
+            x: bot.x + Math.cos(ang) * 16,
+            y: bot.y + Math.sin(ang) * 16,
+            vx: Math.cos(ang) * 320,
+            vy: Math.sin(ang) * 320,
+            speed: 320,
+            damage: 20 + bot.realmLevel * 6,
+            radius: 26,
+            color: '#f97316',
+            life: 0.9,
+            targetEnemyId: null,
+            homing: false,
+            piercing: true,
+            hitIds: new Set<string>(),
+          });
+        } else if (bot.lastSkillId === 'sword_rain') {
           this.vfx.addSwordRainZone(
             bot.lastSkillTarget.x,
             bot.lastSkillTarget.y,
@@ -2304,30 +2976,64 @@ export class TopDownXianxiaEngine {
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
 
-      if (proj.kind === 'flying_sword' && Math.random() < 0.55) {
-        this.vfx.spawnParticle(proj.x, proj.y, 0, 0, 2, proj.color, 0.18, true, 10, 0);
+      if (
+        (proj.kind === 'flying_sword' || proj.kind === 'thunder_orb' || proj.kind === 'blade_wave') &&
+        Math.random() < 0.6
+      ) {
+        this.vfx.spawnParticle(proj.x, proj.y, 0, 0, proj.kind === 'blade_wave' ? 3 : 2, proj.color, 0.2, true, 10, 0);
       }
 
       if (proj.fromPlayer || proj.fromRemote) {
-        let hit = false;
+        let shouldRemove = false;
         for (const e of this.enemies) {
           if (!e.alive) continue;
+          if (proj.hitIds && proj.hitIds.has(e.id)) continue;
           if (Math.hypot(e.x - proj.x, e.y - proj.y) <= proj.radius + e.radius) {
             const pSpd = Math.hypot(proj.vx, proj.vy) || 1;
-            const crit = proj.fromPlayer && Math.random() < 0.2;
+            const crit = proj.fromPlayer && Math.random() < 0.22;
+
+            if (proj.aoeRadius && proj.aoeRadius > 0) {
+              // Exploding Thunder Orb AoE detonation!
+              this.vfx.addRing(proj.x, proj.y, proj.aoeRadius, '#c084fc', 0.34, 0.18);
+              this.vfx.burst(proj.x, proj.y, 14, ['#c084fc', '#fde047', '#ffffff'], 45, 165, 3, true);
+              if (proj.fromPlayer) this.audio.playThunder();
+              for (const near of this.enemies) {
+                if (!near.alive) continue;
+                const ad = Math.hypot(near.x - proj.x, near.y - proj.y);
+                if (ad <= proj.aoeRadius + near.radius) {
+                  const dir = ad > 1 ? { x: (near.x - proj.x) / ad, y: (near.y - proj.y) / ad } : { x: 1, y: 0 };
+                  this.damageEnemy(
+                    near,
+                    crit ? Math.round(proj.damage * 1.38) : proj.damage,
+                    crit,
+                    proj.fromPlayer,
+                    dir,
+                    195
+                  );
+                }
+              }
+              shouldRemove = true;
+              break;
+            }
+
             this.damageEnemy(
               e,
               crit ? Math.round(proj.damage * 1.4) : proj.damage,
               crit,
               proj.fromPlayer,
               { x: proj.vx / pSpd, y: proj.vy / pSpd },
-              210
+              proj.kind === 'blade_wave' ? 270 : 190
             );
-            hit = true;
-            break;
+
+            if (proj.piercing) {
+              proj.hitIds?.add(e.id);
+            } else {
+              shouldRemove = true;
+              break;
+            }
           }
         }
-        if (hit) this.projectiles.splice(i, 1);
+        if (shouldRemove) this.projectiles.splice(i, 1);
       } else {
         // Hostile enemy orb hitting local player
         if (Math.hypot(p.x - proj.x, p.y - proj.y) <= proj.radius + 14) {
@@ -2481,7 +3187,24 @@ export class TopDownXianxiaEngine {
     if (p.invulnTimer > 0 || p.animState === 'dead' || p.animState === 'tribulation') return;
     if (getRegionAt(p.x, p.y, this.zoneId).isSafeZone) return;
 
-    p.hp = Math.max(0, p.hp - amount);
+    let remaining = amount;
+    if (p.shieldHp > 0) {
+      const absorbed = Math.min(p.shieldHp, remaining);
+      p.shieldHp -= absorbed;
+      remaining -= absorbed;
+      if (p.shieldHp <= 0) {
+        p.maxShieldHp = 0;
+        p.shieldTimer = 0;
+      }
+      if (remaining <= 0) {
+        p.invulnTimer = 0.28;
+        this.vfx.addText(p.x, p.y - 34, `Chặn -${absorbed}`, '#fdba74', 12);
+        this.vfx.burst(p.x, p.y - 10, 8, ['#fb923c', '#fde047'], 35, 110, 2.5, true);
+        return;
+      }
+    }
+
+    p.hp = Math.max(0, p.hp - remaining);
     p.hitFlashTimer = 0.16;
     p.invulnTimer = 0.45;
     const wasMed = p.animState === 'meditate';
@@ -2490,7 +3213,7 @@ export class TopDownXianxiaEngine {
       this.emitHud(true);
     }
     this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.32);
-    this.vfx.addText(p.x, p.y - 32, `-${amount}`, '#fb7185', 13);
+    this.vfx.addText(p.x, p.y - 32, `-${remaining}`, '#fb7185', 13);
     this.audio.playHit(false);
 
     if (p.hp <= 0) {
@@ -2625,16 +3348,16 @@ export class TopDownXianxiaEngine {
     // 2. Permanent Sacred Altar Formation on Zone Boss Arena ground
     this.renderBossAltarFormation(ctx);
 
-    // 3. Player Ultimate Thái Cực Trận ground domain
+    // 3. Player Ultimate Ground Domain (Kiếm Vực / Lôi Trì / Huyết Ma)
     if (this.player.domainTimer > 0) {
-      drawTaijiGroundDomain(
-        ctx,
-        this.player.x,
-        this.player.y,
-        175,
-        this.worldTime,
-        Math.min(1, this.player.domainTimer / 0.6)
-      );
+      const alpha = Math.min(1, this.player.domainTimer / 0.6);
+      if (this.sectId === 'thunder') {
+        drawThunderDomain(ctx, this.player.x, this.player.y, 190, this.worldTime, alpha);
+      } else if (this.sectId === 'blade') {
+        drawBloodBladeDomain(ctx, this.player.x, this.player.y, 185, this.worldTime, alpha);
+      } else {
+        drawTaijiGroundDomain(ctx, this.player.x, this.player.y, 175, this.worldTime, alpha);
+      }
     }
 
     // 4. Auto-Aim Target Lock-On Ring + Boss AoE Telegraph Circles on Ground
@@ -2646,11 +3369,24 @@ export class TopDownXianxiaEngine {
     // 6. Dropped Loot Orbs & Spirit Stones
     this.renderDrops(ctx);
 
-    // 7. STRICT Y-SORTING PASS (Architecture + Props + NPCs + Monsters + Boss + Bots + Player!)
+    // 7. STRICT Y-SORTING PASS (Architecture + Swaying Flora + Wildlife + NPCs + Monsters + Boss + Bots + Player!)
     const drawables: DrawableItem[] = [];
-    const pad = 170;
+    const nameplates: Array<{
+      id: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      priority: number;
+      text: string;
+      color: string;
+      subText?: string;
+      subColor?: string;
+      chatBubble?: string | null;
+    }> = [];
+    const pad = 210;
 
-    // Props & Architecture
+    // Props & Architecture (with gentle wind-sway on trees & animated ripples on lotus_pond!)
     for (let i = 0; i < this.map.props.length; i++) {
       const prop = this.map.props[i];
       if (
@@ -2663,6 +3399,12 @@ export class TopDownXianxiaEngine {
       }
       const img = this.sprites.props[prop.kind];
       const bobY = prop.kind === 'spirit_ship' ? Math.sin(this.worldTime * 2.3) * 3.5 : 0;
+      const isSwayTree =
+        prop.kind === 'peach_tree' ||
+        prop.kind === 'spirit_pine' ||
+        prop.kind === 'bamboo_cluster' ||
+        prop.kind === 'snow_pine';
+
       drawables.push({
         sortY: prop.y + (prop.sortYOffset ?? 0),
         draw: (c) => {
@@ -2685,21 +3427,114 @@ export class TopDownXianxiaEngine {
             c.fill();
             c.restore();
           }
-          c.drawImage(
-            img,
-            Math.round(prop.x - img.width / 2),
-            Math.round(prop.y - img.height + 8 + bobY)
-          );
+          if (isSwayTree) {
+            const sway = Math.sin(this.worldTime * 1.8 + prop.x * 0.017 + prop.y * 0.011) * 0.042;
+            c.save();
+            c.translate(Math.round(prop.x), Math.round(prop.y));
+            c.transform(1, 0, sway, 1, 0, 0);
+            c.drawImage(img, Math.round(-img.width / 2), Math.round(-img.height + 8));
+            c.restore();
+          } else {
+            c.drawImage(
+              img,
+              Math.round(prop.x - img.width / 2),
+              Math.round(prop.y - img.height + 8 + bobY)
+            );
+            // Animated water ripples + Koi fish right on top of Hồ Sen!
+            if (prop.kind === 'lotus_pond') {
+              c.save();
+              const r1 = ((this.worldTime * 12) % 24) + 6;
+              const a1 = Math.max(0, 1 - r1 / 30) * 0.36;
+              c.strokeStyle = `rgba(186, 230, 253, ${a1.toFixed(2)})`;
+              c.lineWidth = 1;
+              c.beginPath();
+              c.ellipse(prop.x - 10, prop.y - 22, r1, r1 * 0.55, 0, 0, Math.PI * 2);
+              c.stroke();
+
+              const r2 = (((this.worldTime * 12) + 12) % 24) + 6;
+              const a2 = Math.max(0, 1 - r2 / 30) * 0.34;
+              c.strokeStyle = `rgba(186, 230, 253, ${a2.toFixed(2)})`;
+              c.beginPath();
+              c.ellipse(prop.x + 14, prop.y - 16, r2, r2 * 0.52, 0, 0, Math.PI * 2);
+              c.stroke();
+              c.restore();
+              this.wildlife.drawWaterCritters(c, this.worldTime, 'pond');
+            }
+          }
         },
+      });
+    }
+
+    // Stream Koi rendered on ground water layer
+    drawables.push({
+      sortY: 0,
+      draw: (c) => {
+        this.wildlife.drawWaterCritters(c, this.worldTime, 'stream');
+      },
+    });
+
+    // Grounded Ambient Wildlife (Tiên Hạc perched, Linh Lộc, Tuyết Hồ, Cú Tuyết)
+    for (const cr of this.wildlife.critters) {
+      if (cr.kind === 'koi' || cr.kind === 'butterfly') continue;
+      if (cr.kind === 'crane' && cr.state === 'fly') continue;
+      if (
+        cr.x < camX - pad ||
+        cr.x > camX + this.viewW + pad ||
+        cr.y < camY - pad ||
+        cr.y > camY + this.viewH + pad
+      ) {
+        continue;
+      }
+      drawables.push({
+        sortY: cr.y,
+        draw: (c) => this.wildlife.drawGroundCritter(c, cr, this.worldTime),
       });
     }
 
     // NPCs
     for (const npc of this.zoneConfig.npcs) {
-      if (npc.x < camX - pad || npc.x > camX + this.viewW + pad) continue;
+      if (
+        npc.x < camX - pad ||
+        npc.x > camX + this.viewW + pad ||
+        npc.y < camY - pad ||
+        npc.y > camY + this.viewH + pad
+      ) {
+        continue;
+      }
       drawables.push({
         sortY: npc.y,
         draw: (c) => this.drawNpc(c, npc),
+      });
+      const hasClaimable = npc.role === 'elder' && this.quests.some((q) => q.completed && !q.claimed);
+      const badgeColor =
+        npc.role === 'boatman'
+          ? '#38bdf8'
+          : npc.role === 'sect_master'
+            ? '#facc15'
+            : hasClaimable
+              ? '#facc15'
+              : '#5eead4';
+      const badgeText =
+        npc.role === 'boatman'
+          ? '✦ Bến Linh Chu'
+          : npc.role === 'sect_master'
+            ? '✦ Đổi Môn Phái'
+            : npc.role === 'elder'
+              ? hasClaimable
+                ? '★ Nhận Thưởng'
+                : '✦ Nhiệm Vụ'
+              : '✦ Đan Dược';
+      nameplates.push({
+        id: `npc_${npc.id}`,
+        x: npc.x,
+        y: npc.y - 36,
+        width: Math.max(npc.name.length, badgeText.length) * 5.2 + 12,
+        height: 24,
+        priority: 3,
+        text: npc.name,
+        color: '#ffffff',
+        subText: badgeText,
+        subColor: badgeColor,
       });
     }
 
@@ -2718,9 +3553,22 @@ export class TopDownXianxiaEngine {
         sortY: e.y,
         draw: (c) => this.drawEnemy(c, e),
       });
+      const showHpBar = e.isBoss || e.hp < e.maxHp || e.damagedRevealTimer > 0;
+      const by = Math.round(e.y - (e.isBoss ? 68 : 37));
+      const nameColor = e.isBoss ? '#fca5a5' : e.archetype === 'ranged' ? '#a7f3d0' : '#e2e8f0';
+      nameplates.push({
+        id: `enemy_${e.id}`,
+        x: e.x,
+        y: showHpBar ? by - 6 : by,
+        width: e.name.length * 5.1 + 12,
+        height: 15,
+        priority: e.isBoss ? 4 : 1,
+        text: e.name,
+        color: nameColor,
+      });
     }
 
-    // 6 Online Cultivators from NetworkManager
+    // 7 Online Cultivators from NetworkManager
     for (const r of this.network.getRemotePlayers()) {
       if (r.respawnTimer > 0) continue;
       if (
@@ -2735,6 +3583,20 @@ export class TopDownXianxiaEngine {
         sortY: r.y,
         draw: (c) => this.drawRemotePlayer(c, r),
       });
+      const rRealm = getRealmConfig(r.realmLevel);
+      const rHoverY = r.animState === 'meditate' ? -9 + Math.sin(this.worldTime * 3.4) * 2.4 : 0;
+      const label = `[${rRealm.shortName}] ${r.name}`;
+      nameplates.push({
+        id: `bot_${r.id}`,
+        x: r.x,
+        y: r.y - 46 + rHoverY,
+        width: label.length * 5.1 + 12,
+        height: 15,
+        priority: 2,
+        text: label,
+        color: r.pvpMode === 'pk' ? '#fda4af' : '#7dd3fc',
+        chatBubble: r.chatBubble,
+      });
     }
 
     // Local Player Cultivator
@@ -2742,23 +3604,56 @@ export class TopDownXianxiaEngine {
       sortY: this.player.y,
       draw: (c) => this.drawLocalPlayer(c),
     });
+    const pRealm = getRealmConfig(this.realmLevel);
+    const pHoverY =
+      this.player.animState === 'meditate' || this.player.animState === 'tribulation'
+        ? -9 + Math.sin(this.worldTime * 3.4) * 2.4
+        : 0;
+    const pLabel = `[${pRealm.shortName}] ${this.player.name}`;
+    nameplates.push({
+      id: 'local_player',
+      x: this.player.x,
+      y: this.player.y - 46 + pHoverY,
+      width: pLabel.length * 5.2 + 12,
+      height: 15,
+      priority: 5,
+      text: pLabel,
+      color: '#fef08a',
+      chatBubble: this.player.chatBubble,
+    });
 
     drawables.sort((a, b) => a.sortY - b.sortY);
     for (let i = 0; i < drawables.length; i++) {
       drawables[i].draw(ctx);
     }
 
-    // 8. Flying Swords & Projectiles
+    // 7b. Sky Ambient Wildlife (Soaring Tiên Hạc with ground shadow + glowing Bướm linh khí!)
+    this.wildlife.drawSkyCritters(ctx, this.worldTime);
+
+    // 8. Flying Swords, Thunder Orbs & Blazing Blade Waves
     this.renderProjectiles(ctx);
 
     // 9. Foreground Additive VFX (Crescent Slashes, Giant Falling Swords, Lightning, Damage Pops)
     this.vfx.renderForegroundEffects(ctx, this.sprites.giantSword);
 
+    // 9b. De-overlapped Clean Dark-Backdrop Nameplates & Chat Bubbles!
+    const resolvedY = resolveNameplateOffsets(nameplates);
+    for (const np of nameplates) {
+      const ny = resolvedY.get(np.id) ?? np.y;
+      if (np.subText && np.subColor) {
+        this.drawNameTag(ctx, np.x, ny - 11, np.subText, np.subColor);
+      }
+      this.drawNameTag(ctx, np.x, ny, np.text, np.color);
+      if (np.chatBubble) {
+        this.drawChatBubble(ctx, np.x, ny - 14, np.chatBubble);
+      }
+    }
+
     ctx.restore();
 
     // 10. Screen-Space Zone Ambient Particles (petals / bamboo leaves / embers / falling snow!)
     const activeTheme =
-      this.phase === 'title'
+      this.phase === 'title' || this.phase === 'sect_select'
         ? this.zoneConfig.defaultAmbient
         : getRegionAt(this.player.x, this.player.y, this.zoneId).ambient;
     this.renderAmbientParticles(ctx, activeTheme);
@@ -3005,10 +3900,7 @@ export class TopDownXianxiaEngine {
 
   private drawLocalPlayer(ctx: CanvasRenderingContext2D): void {
     const p = this.player;
-    const realm = getRealmConfig(this.realmLevel);
-    const appearance = getAppearanceForCultivator('jade', this.realmLevel);
-    const isMed = p.animState === 'meditate' || p.animState === 'tribulation';
-    const hoverY = isMed ? -9 + Math.sin(this.worldTime * 3.4) * 2.4 : 0;
+    const appearance = getAppearanceForSect(this.sectId, this.realmLevel);
     const actionProgress =
       p.animDuration > 0 && p.animTimer > 0
         ? Math.max(0, Math.min(1, 1 - p.animTimer / p.animDuration))
@@ -3031,19 +3923,14 @@ export class TopDownXianxiaEngine {
       flyingSwordSprite: this.sprites.flyingSword,
     });
 
-    // Overhead Dao Nameplate & Chat Bubble
-    this.drawNameTag(ctx, p.x, p.y - 46 + hoverY, `[${realm.shortName}] ${p.name}`, '#fef08a');
-    if (p.chatBubble) {
-      this.drawChatBubble(ctx, p.x, p.y - 62 + hoverY, p.chatBubble);
+    if (p.shieldHp > 0 && p.maxShieldHp > 0) {
+      drawQiShield(ctx, p.x, p.y, this.worldTime, p.shieldHp / p.maxShieldHp);
     }
   }
 
   private drawRemotePlayer(ctx: CanvasRenderingContext2D, r: RemotePlayerState): void {
-    const realm = getRealmConfig(r.realmLevel);
-    const appearance = getAppearanceForCultivator(r.robeTheme, r.realmLevel, 3);
+    const appearance = getAppearanceForCultivator(r.robeTheme, r.realmLevel, 3, r.sectId);
     const motion = this.getOrCreateRemoteMotion(r);
-    const isMed = r.animState === 'meditate';
-    const hoverY = isMed ? -9 + Math.sin(this.worldTime * 3.4) * 2.4 : 0;
     const aimAngle = r.lastSkillTarget
       ? Math.atan2(r.lastSkillTarget.y - r.y, r.lastSkillTarget.x - r.x)
       : Math.hypot(r.vx, r.vy) > 5
@@ -3066,17 +3953,6 @@ export class TopDownXianxiaEngine {
       motion,
       flyingSwordSprite: this.sprites.flyingSword,
     });
-
-    this.drawNameTag(
-      ctx,
-      r.x,
-      r.y - 46 + hoverY,
-      `[${realm.shortName}] ${r.name}`,
-      r.pvpMode === 'pk' ? '#fda4af' : '#7dd3fc'
-    );
-    if (r.chatBubble) {
-      this.drawChatBubble(ctx, r.x, r.y - 62 + hoverY, r.chatBubble);
-    }
   }
 
   private drawNpc(ctx: CanvasRenderingContext2D, npc: WorldNpc): void {
@@ -3089,21 +3965,6 @@ export class TopDownXianxiaEngine {
     ctx.fill();
 
     ctx.drawImage(sprite.normal, Math.round(npc.x - sprite.w / 2), Math.round(npc.y - sprite.h + 5));
-
-    // Quest / Shop / Linh Chu Dock floating badge
-    const hasClaimable = npc.role === 'elder' && this.quests.some((q) => q.completed && !q.claimed);
-    const badgeColor =
-      npc.role === 'boatman' ? '#38bdf8' : hasClaimable ? '#facc15' : '#5eead4';
-    const badgeText =
-      npc.role === 'boatman'
-        ? '✦ Bến Linh Chu'
-        : npc.role === 'elder'
-          ? hasClaimable
-            ? '★ Nhận Thưởng'
-            : '✦ Nhiệm Vụ'
-          : '✦ Đan Dược';
-    this.drawNameTag(ctx, npc.x, npc.y - 46, badgeText, badgeColor);
-    this.drawNameTag(ctx, npc.x, npc.y - 35, npc.name, '#ffffff');
   }
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: WorldEnemy): void {
@@ -3201,7 +4062,7 @@ export class TopDownXianxiaEngine {
       drawSealingChains(ctx, e.x, e.y, e.radius, this.worldTime);
     }
 
-    // Compact Monster HP bar (shown when Boss, damaged, or recently hit) & clear monster name
+    // Compact Monster HP bar (shown when Boss, damaged, or recently hit)
     const showHpBar = e.isBoss || e.hp < e.maxHp || e.damagedRevealTimer > 0;
     const bw = e.isBoss ? 72 : 36;
     const by = Math.round(e.y - (e.isBoss ? 68 : 37));
@@ -3211,12 +4072,6 @@ export class TopDownXianxiaEngine {
       ctx.fillStyle = e.isBoss ? '#dc2626' : '#f43f5e';
       ctx.fillRect(Math.round(e.x - bw / 2), by, Math.round((e.hp / e.maxHp) * bw), 4);
     }
-    const nameColor = e.isBoss
-      ? '#fca5a5'
-      : e.archetype === 'ranged'
-        ? '#a7f3d0'
-        : '#e2e8f0';
-    this.drawNameTag(ctx, e.x, showHpBar ? by - 4 : by + 2, e.name, nameColor);
   }
 
   private renderProjectiles(ctx: CanvasRenderingContext2D): void {
@@ -3228,6 +4083,70 @@ export class TopDownXianxiaEngine {
       if (proj.kind === 'flying_sword') {
         ctx.rotate(ang + Math.PI * 0.5);
         ctx.drawImage(sword, -6, -12);
+      } else if (proj.kind === 'thunder_bolt') {
+        // Sharp purple-gold ranged lightning dart
+        ctx.rotate(ang);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-4, -3);
+        ctx.lineTo(3, 3);
+        ctx.lineTo(13, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-11, 0);
+        ctx.lineTo(-3, -2);
+        ctx.lineTo(3, 2);
+        ctx.lineTo(12, 0);
+        ctx.stroke();
+      } else if (proj.kind === 'thunder_orb') {
+        // Crackling homing purple-gold Thunder Orb
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.42)';
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const sa = this.worldTime * 14 + k * (Math.PI * 0.5);
+          ctx.moveTo(Math.cos(sa) * 5, Math.sin(sa) * 5);
+          ctx.lineTo(Math.cos(sa + 0.35) * (proj.radius + 3), Math.sin(sa + 0.35) * (proj.radius + 3));
+        }
+        ctx.stroke();
+      } else if (proj.kind === 'blade_wave') {
+        // Giant piercing blazing crescent blade wave!
+        ctx.rotate(ang);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-8, 0, proj.radius * 0.92, -1.05, 1.05);
+        ctx.stroke();
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.arc(-6, 0, proj.radius * 0.9, -0.95, 0.95);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(-4, 0, proj.radius * 0.88, -0.82, 0.82);
+        ctx.stroke();
       } else if (proj.kind === 'ice_shard') {
         ctx.rotate(ang);
         ctx.globalCompositeOperation = 'lighter';
@@ -3284,30 +4203,51 @@ export class TopDownXianxiaEngine {
     color: string
   ): void {
     ctx.save();
-    ctx.font = '700 9px "Be Vietnam Pro", sans-serif';
+    ctx.font = '700 8.5px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = 'rgba(4, 8, 16, 0.92)';
-    ctx.strokeText(text, Math.round(x), Math.round(y));
+    ctx.textBaseline = 'middle';
+    const textW = ctx.measureText(text).width;
+    const padX = 5;
+    const boxW = Math.ceil(textW + padX * 2);
+    const boxH = 12;
+    const rx = Math.round(x - boxW / 2);
+    const ry = Math.round(y - boxH / 2 - 2);
+    const r = 4;
+
+    // Clean rounded dark semi-transparent pill backdrop
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(rx + r, ry);
+    ctx.lineTo(rx + boxW - r, ry);
+    ctx.quadraticCurveTo(rx + boxW, ry, rx + boxW, ry + r);
+    ctx.lineTo(rx + boxW, ry + boxH - r);
+    ctx.quadraticCurveTo(rx + boxW, ry + boxH, rx + boxW - r, ry + boxH);
+    ctx.lineTo(rx + r, ry + boxH);
+    ctx.quadraticCurveTo(rx, ry + boxH, rx, ry + boxH - r);
+    ctx.lineTo(rx, ry + r);
+    ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.fillStyle = color;
-    ctx.fillText(text, Math.round(x), Math.round(y));
+    ctx.fillText(text, Math.round(x), Math.round(ry + boxH / 2 + 0.5));
     ctx.restore();
   }
 
   private drawChatBubble(ctx: CanvasRenderingContext2D, x: number, y: number, text: string): void {
     ctx.save();
-    ctx.font = '600 9px "Be Vietnam Pro", sans-serif';
-    const w = Math.min(180, ctx.measureText(text).width + 14);
+    ctx.font = '600 8.5px "Be Vietnam Pro", sans-serif';
+    const w = Math.min(176, ctx.measureText(text).width + 14);
     const rx = Math.round(x - w / 2);
     const ry = Math.round(y - 16);
-    ctx.fillStyle = 'rgba(8, 14, 28, 0.9)';
+    ctx.fillStyle = 'rgba(8, 14, 28, 0.88)';
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
     ctx.lineWidth = 1;
-    ctx.fillRect(rx, ry, w, 16);
-    ctx.strokeRect(rx, ry, w, 16);
+    ctx.fillRect(rx, ry, w, 15);
+    ctx.strokeRect(rx, ry, w, 15);
     ctx.fillStyle = '#fef9c3';
     ctx.textAlign = 'center';
-    ctx.fillText(text.slice(0, 34), Math.round(x), ry + 11);
+    ctx.fillText(text.slice(0, 34), Math.round(x), ry + 10.5);
     ctx.restore();
   }
 
@@ -3316,9 +4256,10 @@ export class TopDownXianxiaEngine {
   // ---------------------------------------------------------------------------
   private emitHud(force: boolean): void {
     const p = this.player;
+    const sect = getSectConfig(this.sectId);
     const realm = getRealmConfig(this.realmLevel);
     const nextRealm = getNextRealmConfig(this.realmLevel);
-    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
+    const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
     const region = getRegionAt(p.x, p.y, this.zoneId);
     const remotes = this.network.getRemotePlayers();
     const boss = this.enemies.find((e) => e.isBoss);
@@ -3326,11 +4267,16 @@ export class TopDownXianxiaEngine {
     const nearDock =
       Math.hypot(p.x - this.zoneConfig.dockPosition.x, p.y - this.zoneConfig.dockPosition.y) <= 185;
 
+    const mSwords = getSectSkillMeta(this.sectId, 'swords');
+    const mRain = getSectSkillMeta(this.sectId, 'sword_rain');
+    const mChain = getSectSkillMeta(this.sectId, 'thunder_chain');
+    const mUlt = getSectSkillMeta(this.sectId, 'taiji_domain');
+
     const skills: SkillSlotSnapshot[] = [
       {
         id: 'swords',
-        name: 'Ngự Kiếm Truy Hồn',
-        shortName: 'Ngự Kiếm',
+        name: mSwords.name,
+        shortName: mSwords.shortName,
         cooldown: Number(p.cdSwords.toFixed(1)),
         maxCooldown: SKILL_COOLDOWNS.swords,
         mpCost: SKILL_MP_COSTS.swords,
@@ -3340,8 +4286,8 @@ export class TopDownXianxiaEngine {
       },
       {
         id: 'sword_rain',
-        name: 'Vạn Kiếm Quy Tông',
-        shortName: 'Vạn Kiếm',
+        name: mRain.name,
+        shortName: mRain.shortName,
         cooldown: Number(p.cdSwordRain.toFixed(1)),
         maxCooldown: SKILL_COOLDOWNS.sword_rain,
         mpCost: SKILL_MP_COSTS.sword_rain,
@@ -3351,8 +4297,8 @@ export class TopDownXianxiaEngine {
       },
       {
         id: 'thunder_chain',
-        name: 'Lôi Độn Tỏa Tiên',
-        shortName: 'Lôi Độn',
+        name: mChain.name,
+        shortName: mChain.shortName,
         cooldown: Number(p.cdThunder.toFixed(1)),
         maxCooldown: SKILL_COOLDOWNS.thunder_chain,
         mpCost: SKILL_MP_COSTS.thunder_chain,
@@ -3362,8 +4308,8 @@ export class TopDownXianxiaEngine {
       },
       {
         id: 'taiji_domain',
-        name: 'Thái Cực Kiếm Vực',
-        shortName: 'Thái Cực',
+        name: mUlt.name,
+        shortName: mUlt.shortName,
         cooldown: 0,
         maxCooldown: 1,
         mpCost: 0,
@@ -3394,8 +4340,14 @@ export class TopDownXianxiaEngine {
       phase: this.phase,
       hasSavedProgress: this.hasSavedProgress,
       playerName: p.name,
+      sectId: this.sectId,
+      sectName: sect.name,
+      sectShortName: sect.shortName,
+      basicAttackLabel: sect.basicAttackShort,
       hp: Math.round(p.hp),
       maxHp: Math.round(p.maxHp),
+      shieldHp: Math.round(p.shieldHp),
+      maxShieldHp: Math.round(p.maxShieldHp),
       mp: Math.round(p.mp),
       maxMp: Math.round(p.maxMp),
       daoIntent: Math.round(p.daoIntent),

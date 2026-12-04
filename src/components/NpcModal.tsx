@@ -1,6 +1,8 @@
 import React from 'react';
-import { CheckCircle2, Flame, Gem, ScrollText, Shield, Sparkles, Swords, X } from 'lucide-react';
-import type { HudSnapshot, UpgradeId } from '../game/types';
+import { CheckCircle2, Flame, Gem, ScrollText, Shield, Sparkles, Swords, X, Zap } from 'lucide-react';
+import { SECT_CONFIGS, SECT_LIST } from '../game/rules';
+import type { HudSnapshot, SectId, UpgradeId } from '../game/types';
+import { SectPreviewCanvas } from './SectSelectModal';
 
 interface NpcModalProps {
   hud: HudSnapshot;
@@ -8,6 +10,7 @@ interface NpcModalProps {
   onClaimQuest: (questId: string) => void;
   onBuyUpgrade: (id: UpgradeId) => void;
   onBuyPill: (kind: 'hp' | 'mp') => void;
+  onSwitchSect: (sectId: SectId) => void;
 }
 
 function UpgradeGlyph({ id }: { id: UpgradeId }) {
@@ -22,27 +25,39 @@ export const NpcModal: React.FC<NpcModalProps> = ({
   onClaimQuest,
   onBuyUpgrade,
   onBuyPill,
+  onSwitchSect,
 }) => {
   const isElder = hud.activeNpcRole === 'elder';
+  const isSectMaster = hud.activeNpcRole === 'sect_master';
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       data-testid="npc-modal"
-      className="fixed inset-0 z-40 flex items-center justify-center p-3 bg-[#03060f]/80"
+      className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-3 bg-[#03060f]/82"
     >
-      <div className="w-full max-w-[500px] max-h-[88dvh] flex flex-col rounded-xl bg-[#091224]/96 border border-amber-400/50 overflow-hidden">
+      <div
+        className={`w-full ${
+          isSectMaster ? 'max-w-[700px]' : 'max-w-[500px]'
+        } max-h-[90dvh] flex flex-col rounded-xl bg-[#091224]/96 border border-amber-400/50 overflow-hidden`}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-[#0e1b33] border-b border-amber-400/25">
+        <div className="flex items-center justify-between px-4 py-2 bg-[#0e1b33] border-b border-amber-400/25">
           <div className="min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-bold text-amber-200 truncate">
-              {isElder ? 'Trưởng Lão Thanh Vân · Nhiệm Vụ' : 'Linh Dược Tiên Cô · Thương Hội'}
+            <h2 className="font-display text-sm sm:text-lg font-bold text-amber-200 truncate">
+              {isSectMaster
+                ? 'Chưởng Môn Truyền Công · Chuyển Đổi Môn Phái'
+                : isElder
+                  ? 'Trưởng Lão Thanh Vân · Nhiệm Vụ'
+                  : 'Linh Dược Tiên Cô · Thương Hội'}
             </h2>
             <p className="text-[10px] text-teal-200/80 truncate">
-              {isElder
-                ? 'Hoàn thành nhiệm vụ tông môn để nhận Tu Vi và Linh Thạch'
-                : `Linh Thạch hiện có: ${hud.spiritStones} · Sát thương +${hud.damageBonusPct}%`}
+              {isSectMaster
+                ? `Môn phái hiện tại: ${hud.sectName} (${hud.sectShortName}) · Chuyển phái hoàn toàn miễn phí`
+                : isElder
+                  ? 'Hoàn thành nhiệm vụ tông môn để nhận Tu Vi và Linh Thạch'
+                  : `Linh Thạch hiện có: ${hud.spiritStones} · Sát thương +${hud.damageBonusPct}%`}
             </p>
           </div>
           <button
@@ -57,8 +72,63 @@ export const NpcModal: React.FC<NpcModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          {isElder ? (
+        <div className="flex-1 overflow-y-auto p-2.5 sm:p-3 space-y-2">
+          {isSectMaster ? (
+            <div className="grid grid-cols-3 gap-2">
+              {SECT_LIST.map((sectId) => {
+                const sect = SECT_CONFIGS[sectId];
+                const isCurrent = hud.sectId === sect.id;
+                return (
+                  <div
+                    key={sect.id}
+                    className={`flex flex-col justify-between rounded-lg border-2 p-2 ${
+                      isCurrent
+                        ? 'border-amber-300 bg-[#132238]'
+                        : 'border-slate-700/80 bg-[#0d172a]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-1 mb-0.5">
+                        {sect.id === 'thunder' ? (
+                          <Zap className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                        ) : sect.id === 'blade' ? (
+                          <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                        ) : (
+                          <Swords className="w-3.5 h-3.5 text-teal-300 shrink-0" />
+                        )}
+                        <span className="font-display text-xs font-extrabold text-amber-100 truncate">
+                          {sect.name}
+                        </span>
+                      </div>
+                      <div className="text-[9px] text-teal-200/85 mb-1 truncate">
+                        {sect.shortName} · {sect.archetypeTag}
+                      </div>
+                      <div className="rounded bg-[#050b16]/85 border border-slate-800 py-0.5 mb-1">
+                        <SectPreviewCanvas sectId={sect.id} size={68} />
+                      </div>
+                      <p className="text-[9px] text-slate-300/90 leading-snug line-clamp-2">
+                        {sect.summary}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid={`btn-switch-sect-${sect.id}`}
+                      disabled={isCurrent}
+                      onClick={() => onSwitchSect(sect.id)}
+                      className={`touch-btn mt-2 w-full min-h-[32px] px-2 py-1 rounded-md border text-[10px] font-bold ${
+                        isCurrent
+                          ? 'bg-emerald-950/75 border-emerald-500/50 text-emerald-300'
+                          : 'bg-amber-500/20 border-amber-300 text-amber-100'
+                      }`}
+                    >
+                      {isCurrent ? 'Đang Tu Luyện' : 'Đổi Phái Miễn Phí'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : isElder ? (
             hud.quests.map((q) => (
               <div
                 key={q.id}

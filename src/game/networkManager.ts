@@ -5,6 +5,7 @@ import type {
   LocalPlayerSyncPayload,
   PlayableZoneId,
   RemotePlayerState,
+  SectId,
   SkillId,
   Vec2,
 } from './types';
@@ -38,6 +39,7 @@ export interface INetworkTransport {
 interface SimulatedBotConfig {
   id: string;
   name: string;
+  sectId: SectId;
   realmLevel: number;
   robeTheme: RemotePlayerState['robeTheme'];
   role: 'meditator' | 'farmer' | 'boss_hunter';
@@ -50,10 +52,11 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
   {
     id: 'bot_1',
     name: 'Bạch Vân Kiếm Tôn',
+    sectId: 'sword',
     realmLevel: 3,
     robeTheme: 'azure',
     role: 'boss_hunter',
-    offsetFromSafe: { x: -110, y: 65 },
+    offsetFromSafe: { x: -115, y: 78 },
     offsetFromFarm: { x: -120, y: -120 },
     phrasesByZone: {
       thanh_van_chau: [
@@ -71,20 +74,21 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
   {
     id: 'bot_2',
     name: 'Lãnh Nguyệt Tiên Tử',
+    sectId: 'thunder',
     realmLevel: 2,
     robeTheme: 'violet',
     role: 'meditator',
-    offsetFromSafe: { x: -128, y: -16 },
+    offsetFromSafe: { x: -136, y: 68 },
     offsetFromFarm: { x: 0, y: 0 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Đài phun linh khí trước Tàng Kinh Các hồi tu vi nhanh quá.',
-        'Hồ sen ở Thanh Vân Trấn thật thanh tịnh~',
-        'Chào các đạo hữu mới vào môn phái nhé.',
+        'Cửu Tiêu Lôi Điện tụ linh khí trước Đại Điện nhanh thật~',
+        'Hồ sen cạnh Lương Đình có cả Tiên Hạc và Cá Chép Koi đẹp quá!',
+        'Ai muốn đổi sang Lôi Tu cứ gặp Chưởng Môn Truyền Công ở giữa quảng trường nhé.',
       ],
       huyen_bang_coc: [
-        'Tuyết rơi ở Huyền Băng Cốc đẹp quá, tọa thiền tĩnh tâm thật tuyệt~',
-        'Nhớ giữ ấm linh lực trước khi đấu Băng Phượng nhé các đạo hữu!',
+        'Tuyết rơi ở Hàn Băng Điện đẹp quá, tọa thiền tĩnh tâm thật tuyệt~',
+        'Lôi Cầu Truy Kích đánh Băng Lang rất hiệu quả đó các đạo hữu!',
         'Linh Chu đỗ ngay Bến Tuyết Cảng phía Tây để về Thanh Vân Châu đấy.',
       ],
     },
@@ -92,31 +96,33 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
   {
     id: 'bot_3',
     name: 'Huyết Sát Ma Quân',
+    sectId: 'blade',
     realmLevel: 2,
     robeTheme: 'crimson',
     role: 'boss_hunter',
-    offsetFromSafe: { x: 140, y: -40 },
+    offsetFromSafe: { x: 145, y: 82 },
     offsetFromFarm: { x: -240, y: -80 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Ai dám bật Đồ Sát lên Cổ Kiếm Đàn tỷ thí không?',
+        'Huyết Sát Đao Môn chém một đao rung chuyển Cổ Kiếm Đàn!',
         'Huyết Ma Long hôm nay rớt nhiều Linh Thạch đấy!',
-        'Tránh xa phạm vi vòng đỏ của Boss ra anh em!',
+        'Bật Bá Thể Xung Phong rồi né vùng đỏ của Boss ra anh em!',
       ],
       huyen_bang_coc: [
-        'Hàn khí của Băng Phượng rát thật, bật Thái Cực Kiếm Vực lên anh em!',
+        'Hàn khí của Băng Phượng rát thật, mở Huyết Ma Lãnh Địa lên anh em!',
         'Băng Lang vùng này rớt nhiều Linh Thạch hơn Rừng Trúc hẳn!',
-        'Ai dám tỷ thí Đồ Sát giữa tuyết nguyên không?',
+        'Ai dám tỷ thí Đồ Sát với Đại Đao của ta không?',
       ],
     },
   },
   {
     id: 'bot_4',
     name: 'Thanh Trúc Đạo Nhân',
+    sectId: 'sword',
     realmLevel: 1,
     robeTheme: 'emerald',
     role: 'farmer',
-    offsetFromSafe: { x: 160, y: 70 },
+    offsetFromSafe: { x: 165, y: 95 },
     offsetFromFarm: { x: -160, y: 90 },
     phrasesByZone: {
       thanh_van_chau: [
@@ -126,7 +132,7 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
       ],
       huyen_bang_coc: [
         'Đàn Băng Lang ở Băng Lâm Tuyết Nguyên đông thật, farm tu vi nhanh quá!',
-        'Hàn Băng Tinh Khôi hơi trâu, dùng Lôi Độn khóa chân rồi xả chiêu nhé.',
+        'Hàn Băng Tinh Khôi hơi trâu, giữ khoảng cách rồi xả kiếm nhé.',
         'Bến Linh Chu ở ngay phía Tây nếu cần quay về Thanh Vân Châu.',
       ],
     },
@@ -134,42 +140,66 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
   {
     id: 'bot_5',
     name: 'Lôi Đình Cuồng Khách',
+    sectId: 'thunder',
     realmLevel: 2,
-    robeTheme: 'amber',
-    role: 'farmer',
-    offsetFromSafe: { x: 90, y: 120 },
+    robeTheme: 'violet',
+    role: 'boss_hunter',
+    offsetFromSafe: { x: 88, y: 128 },
     offsetFromFarm: { x: 180, y: -60 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Cổng Sơn Môn Thanh Vân Trấn nhìn uy nghi thật sự!',
-        'Kiếm Khôi phía Đông rớt nhiều tu vi lắm anh em.',
+        'Cửu Thiên Thần Lôi giáng xuống Cổ Kiếm Đàn cực đã mắt!',
+        'Cổng Tam Quan và Đại Điện Thanh Vân Trấn nhìn uy nghi thật sự!',
         'Lên Cổ Kiếm Đàn hợp lực trảm Yêu Vương nào!',
       ],
       huyen_bang_coc: [
-        'Dùng Lôi Độn phá lớp băng của Hàn Băng Tinh Khôi cực đã tay!',
+        'Gọi Cửu Thiên Thần Lôi phá lớp băng của Băng Phượng cực đã tay!',
         'Lên Hàn Băng Tế Đàn săn Băng Phượng nào anh em!',
-        'Cảnh tuyết ở Huyền Băng Cốc quá đỉnh!',
+        'Mấy chú Tuyết Hồ ở Huyền Băng Cốc dễ thương quá!',
       ],
     },
   },
   {
     id: 'bot_6',
     name: 'Tiểu Linh Nhi',
+    sectId: 'sword',
     realmLevel: 1,
     robeTheme: 'jade',
     role: 'meditator',
-    offsetFromSafe: { x: 128, y: 8 },
+    offsetFromSafe: { x: 128, y: 66 },
     offsetFromFarm: { x: 0, y: 0 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Ngồi tọa thiền ở quảng trường bình yên quá~',
+        'Hoa đào bay quanh Thanh Vân Trấn lãng mạn quá~',
         'Mọi người nhớ ra Bến Linh Chu phía Tây đi thử Huyền Băng Cốc nhé!',
-        'Chúc các đạo hữu độ kiếp thành công!',
+        'Gặp Chưởng Môn Truyền Công trước Đại Điện để thử đủ 3 môn phái nha!',
       ],
       huyen_bang_coc: [
-        'Huyền Băng Cốc mát lạnh, tinh thể băng phát sáng lung linh quá~',
+        'Huyền Băng Cốc mát lạnh, Tuyết Liên phát sáng lung linh quá~',
         'Nhớ ghé Hàn Tuyết Tiên Cô mua đan dược trước khi săn Băng Phượng nha!',
         'Lên Linh Chu về Thanh Vân Trấn lúc nào cũng tiện!',
+      ],
+    },
+  },
+  {
+    id: 'bot_7',
+    name: 'Viêm Đao Bá Chủ',
+    sectId: 'blade',
+    realmLevel: 2,
+    robeTheme: 'amber',
+    role: 'farmer',
+    offsetFromSafe: { x: -86, y: 132 },
+    offsetFromFarm: { x: 120, y: 110 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Liệt Hỏa Đao Mang quét sạch cả đàn Yêu Lang Rừng Trúc!',
+        'Đao Tu vừa trâu vừa hút huyết, solo bãi quái cực nhàn!',
+        'Toàn Phong Hỏa Đao gom quái chém cực đã tay!',
+      ],
+      huyen_bang_coc: [
+        'Thanh Đại Đao rực lửa đốt tan băng tuyết ở Huyền Băng Cốc!',
+        'Toàn Phong Hỏa Đao xoay giữa đàn Băng Lang bao phê!',
+        'Đao Tu tank Băng Phượng phía trước, Lôi Tu với Kiếm Tu xả chiêu sau lưng nhé!',
       ],
     },
   },
@@ -204,13 +234,13 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
     this.chatHistory = [];
     this.broadcastSystem(
       'system',
-      'Chào mừng đến Thanh Vân Châu! Có 6 tu sĩ trực tuyến · Bến Linh Chu ở phía Tây.'
+      'Chào mừng đến Thanh Vân Châu! Có 7 đạo hữu Tam Đại Môn Phái đang tu luyện trực tuyến.'
     );
     this.pushChat(
       'Tiểu Linh Nhi',
       'Trúc Cơ',
       'world',
-      'Chào đạo hữu mới tới Thanh Vân Trấn! Ra Bến Linh Chu phía Tây bay sang Huyền Băng Cốc thử nhé~',
+      'Gặp Chưởng Môn Truyền Công trước Đại Điện để chuyển thử Kiếm Tu, Lôi Tu & Đao Tu miễn phí nhé~',
       '#5eead4'
     );
     this.pushChat(
@@ -229,7 +259,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
     const cfg = getZoneConfig(zoneId);
     this.broadcastSystem(
       'system',
-      `Linh Chu đã cập bến ${cfg.name} (${cfg.realmTier}). Có 6 đạo hữu đang tu luyện tại đây.`
+      `Linh Chu đã cập bến ${cfg.name} (${cfg.realmTier}). Có 7 đạo hữu đang tu luyện tại đây.`
     );
   }
 
@@ -237,7 +267,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
     const zc = getZoneConfig(zoneId);
     this.bots = SIMULATED_BOTS.map((cfg, idx) => {
       const realm = getRealmConfig(cfg.realmLevel);
-      const maxHp = 220 + realm.maxHpBonus;
+      const maxHp = Math.round((220 + realm.maxHpBonus) * (cfg.sectId === 'blade' ? 1.2 : 1));
       const home =
         cfg.role === 'farmer'
           ? { x: zc.farmCenter.x + cfg.offsetFromFarm.x, y: zc.farmCenter.y + cfg.offsetFromFarm.y }
@@ -245,6 +275,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       const state: RemotePlayerState = {
         id: cfg.id,
         name: cfg.name,
+        sectId: cfg.sectId,
         realmLevel: cfg.realmLevel,
         robeTheme: cfg.robeTheme,
         x: home.x,

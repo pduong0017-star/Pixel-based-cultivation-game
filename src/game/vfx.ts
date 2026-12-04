@@ -940,3 +940,169 @@ export function drawSealingChains(
   }
   ctx.restore();
 }
+
+/**
+ * Lôi Tu Ultimate: "Lôi Trì Lãnh Địa" — blazing violet-gold thunder pool formation on the ground!
+ */
+export function drawThunderDomain(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  time: number,
+  intensity: number
+): void {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(1, 0.74);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = intensity * 0.88;
+
+  const grad = ctx.createRadialGradient(0, 0, 14, 0, 0, radius);
+  grad.addColorStop(0, 'rgba(192, 132, 252, 0.42)');
+  grad.addColorStop(0.55, 'rgba(124, 58, 237, 0.25)');
+  grad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer electric thunder ring & rotating 8-point lightning star
+  ctx.save();
+  ctx.rotate(time * 1.15);
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = i % 2 === 0 ? radius * 0.92 : radius * 0.56;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  // Crackling radial lightning veins across the ground pool
+  ctx.strokeStyle = '#e9d5ff';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.floor(time * 8) * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(
+      Math.cos(a + 0.14) * radius * 0.48,
+      Math.sin(a + 0.14) * radius * 0.48
+    );
+    ctx.lineTo(Math.cos(a) * radius * 0.9, Math.sin(a) * radius * 0.9);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Đao Tu Ultimate: "Huyết Ma Lãnh Địa" — crimson hellfire blood-blade formation on the ground!
+ */
+export function drawBloodBladeDomain(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  time: number,
+  intensity: number
+): void {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(1, 0.74);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = intensity * 0.88;
+
+  const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, radius);
+  grad.addColorStop(0, 'rgba(251, 146, 60, 0.42)');
+  grad.addColorStop(0.55, 'rgba(220, 38, 38, 0.28)');
+  grad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Spinning crimson blade-tooth outer circle
+  ctx.save();
+  ctx.rotate(-time * 1.1);
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#fb923c';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.76, a, a + 0.55);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Inner fiery pentagram rune
+  ctx.save();
+  ctx.rotate(time * 0.7);
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = ((i * 2) % 5) * ((Math.PI * 2) / 5);
+    const px = Math.cos(a) * radius * 0.52;
+    const py = Math.sin(a) * radius * 0.52;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/**
+ * Đao Tu Skill 3 (Bá Thể Xung Phong) protective Qi Shield dome around cultivator!
+ */
+export function drawQiShield(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  ratio: number
+): void {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y - 14));
+  ctx.globalCompositeOperation = 'lighter';
+  const pulse = 22 + Math.sin(time * 9) * 1.6;
+  ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+  ctx.beginPath();
+  ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#fb923c';
+  ctx.globalAlpha = 0.55 + ratio * 0.35;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, pulse - 3, time * 2, time * 2 + Math.PI * 1.15);
+  ctx.stroke();
+  ctx.restore();
+}
