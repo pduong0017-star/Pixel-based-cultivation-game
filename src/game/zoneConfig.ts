@@ -302,23 +302,23 @@ export const THANH_VAN_CONFIG: PlayableZoneConfig = {
     },
   ],
   monsterSpawns: [
-    // Western & Central Rừng Trúc
-    { id: 'tv_m1', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 2980, y: 1740, patrolRadius: 120 },
-    { id: 'tv_m2', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 3040, y: 2360, patrolRadius: 130 },
-    { id: 'tv_m3', kind: 'blossom_demon', name: 'Độc Vụ Yêu Hoa', x: 3260, y: 1480, patrolRadius: 110 },
-    { id: 'tv_m4', kind: 'wolf_fiend', name: 'Hắc Giáp Lang Yêu', x: 3320, y: 2560, patrolRadius: 135 },
+    // Western & Central Rừng Trúc (Balanced Melee Yêu Lang + Ranged Trúc Yêu Pháp Sư!)
+    { id: 'tv_m1', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 2980, y: 1840, patrolRadius: 120 },
+    { id: 'tv_m2', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3060, y: 2220, patrolRadius: 110 },
+    { id: 'tv_m3', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3260, y: 1520, patrolRadius: 110 },
+    { id: 'tv_m4', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 3320, y: 2480, patrolRadius: 135 },
     { id: 'tv_m5', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 3280, y: 1980, patrolRadius: 120 },
     // Deep Rừng Trúc across the stream
-    { id: 'tv_m6', kind: 'wolf_fiend', name: 'Hắc Giáp Lang Yêu', x: 3860, y: 1580, patrolRadius: 140 },
-    { id: 'tv_m7', kind: 'blossom_demon', name: 'Độc Vụ Yêu Hoa', x: 3960, y: 2040, patrolRadius: 120 },
+    { id: 'tv_m6', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 3860, y: 1580, patrolRadius: 140 },
+    { id: 'tv_m7', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3960, y: 2040, patrolRadius: 120 },
     { id: 'tv_m8', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 3880, y: 2660, patrolRadius: 140 },
     { id: 'tv_m9', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 4260, y: 1840, patrolRadius: 125 },
     { id: 'tv_m10', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 4220, y: 2420, patrolRadius: 125 },
-    { id: 'tv_m11', kind: 'wolf_fiend', name: 'Hắc Giáp Lang Yêu', x: 4320, y: 1320, patrolRadius: 130 },
+    { id: 'tv_m11', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 4320, y: 1320, patrolRadius: 130 },
     { id: 'tv_m12', kind: 'blossom_demon', name: 'Độc Vụ Yêu Hoa', x: 4260, y: 2940, patrolRadius: 130 },
     // Northern Guardians approaching Cổ Kiếm Đàn
     { id: 'tv_m13', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 1680, y: 1180, patrolRadius: 110 },
-    { id: 'tv_m14', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 2640, y: 1180, patrolRadius: 110 },
+    { id: 'tv_m14', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 2640, y: 1180, patrolRadius: 110 },
   ],
   defaultAmbient: 'petals',
   getRegionAt(x, y) {
@@ -405,16 +405,18 @@ export const HUYEN_BANG_CONFIG: PlayableZoneConfig = {
     },
   ],
   monsterSpawns: [
-    { id: 'hb_m1', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 1840, y: 1320, patrolRadius: 120 },
-    { id: 'hb_m2', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 1920, y: 1820, patrolRadius: 130 },
-    { id: 'hb_m3', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 2260, y: 1540, patrolRadius: 125 },
+    // Balanced Melee Băng Lang + Ranged Tuyết Tinh Linh + Hàn Băng Tinh Khôi!
+    { id: 'hb_m1', kind: 'ice_wolf', name: 'Băng Lang', x: 1840, y: 1360, patrolRadius: 120 },
+    { id: 'hb_m2', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 1920, y: 1740, patrolRadius: 120 },
+    { id: 'hb_m3', kind: 'ice_wolf', name: 'Băng Lang', x: 2260, y: 1540, patrolRadius: 125 },
     { id: 'hb_m4', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 2340, y: 1140, patrolRadius: 110 },
-    { id: 'hb_m5', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 2480, y: 2040, patrolRadius: 135 },
-    { id: 'hb_m6', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 2880, y: 1340, patrolRadius: 130 },
+    { id: 'hb_m5', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2480, y: 1980, patrolRadius: 125 },
+    { id: 'hb_m6', kind: 'ice_wolf', name: 'Băng Lang', x: 2880, y: 1340, patrolRadius: 130 },
     { id: 'hb_m7', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 3040, y: 1680, patrolRadius: 120 },
-    { id: 'hb_m8', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 2980, y: 2160, patrolRadius: 130 },
+    { id: 'hb_m8', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2980, y: 2140, patrolRadius: 125 },
     { id: 'hb_m9', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 3320, y: 1480, patrolRadius: 120 },
-    { id: 'hb_m10', kind: 'ice_wolf', name: 'Băng Lang Tuyết Vực', x: 1620, y: 980, patrolRadius: 110 },
+    { id: 'hb_m10', kind: 'ice_wolf', name: 'Băng Lang', x: 1640, y: 980, patrolRadius: 110 },
+    { id: 'hb_m11', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2420, y: 960, patrolRadius: 110 },
   ],
   defaultAmbient: 'snow',
   getRegionAt(x, y) {

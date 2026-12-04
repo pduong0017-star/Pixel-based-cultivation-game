@@ -1,6 +1,8 @@
 import type {
+  BossTelegraph,
   CombatMode,
   Direction4,
+  EnemyArchetype,
   EnemyKind,
   QuestProgress,
   RealmConfig,
@@ -187,6 +189,12 @@ export function getShopUpgrades(upgrades: UpgradeLevels, stones: number): ShopUp
   });
 }
 
+export function getEnemyArchetype(kind: EnemyKind): EnemyArchetype {
+  if (kind === 'world_boss' || kind === 'ice_phoenix_boss') return 'boss';
+  if (kind === 'bamboo_mage' || kind === 'snow_sprite' || kind === 'blossom_demon') return 'ranged';
+  return 'melee';
+}
+
 export function getEnemyStats(kind: EnemyKind): {
   hp: number;
   speed: number;
@@ -196,97 +204,237 @@ export function getEnemyStats(kind: EnemyKind): {
   tuViDrop: number;
   stoneDrop: number;
   radius: number;
+  archetype: EnemyArchetype;
+  preferredRange: number;
+  windupDuration: number;
 } {
   switch (kind) {
     case 'fox_spirit':
       return {
         hp: 95,
-        speed: 98,
+        speed: 102,
         damage: 11,
-        attackRange: 44,
+        attackRange: 54,
         aggroRange: 230,
         tuViDrop: 18,
         stoneDrop: 8,
         radius: 15,
+        archetype: 'melee',
+        preferredRange: 44,
+        windupDuration: 0.34,
       };
     case 'wolf_fiend':
       return {
         hp: 145,
-        speed: 115,
+        speed: 122,
         damage: 16,
-        attackRange: 48,
-        aggroRange: 250,
+        attackRange: 64,
+        aggroRange: 260,
         tuViDrop: 25,
         stoneDrop: 12,
         radius: 17,
+        archetype: 'melee',
+        preferredRange: 52,
+        windupDuration: 0.36,
       };
     case 'blossom_demon':
       return {
         hp: 115,
-        speed: 74,
+        speed: 78,
         damage: 14,
-        attackRange: 175,
-        aggroRange: 270,
+        attackRange: 215,
+        aggroRange: 280,
         tuViDrop: 24,
         stoneDrop: 11,
         radius: 16,
+        archetype: 'ranged',
+        preferredRange: 165,
+        windupDuration: 0.52,
+      };
+    case 'bamboo_mage':
+      return {
+        hp: 120,
+        speed: 84,
+        damage: 16,
+        attackRange: 230,
+        aggroRange: 290,
+        tuViDrop: 28,
+        stoneDrop: 14,
+        radius: 16,
+        archetype: 'ranged',
+        preferredRange: 175,
+        windupDuration: 0.55,
       };
     case 'sword_golem':
       return {
         hp: 210,
-        speed: 84,
+        speed: 88,
         damage: 22,
-        attackRange: 56,
-        aggroRange: 240,
+        attackRange: 68,
+        aggroRange: 245,
         tuViDrop: 36,
         stoneDrop: 18,
         radius: 19,
+        archetype: 'melee',
+        preferredRange: 56,
+        windupDuration: 0.4,
       };
     case 'world_boss':
       return {
         hp: 2600,
         speed: 92,
         damage: 34,
-        attackRange: 110,
-        aggroRange: 380,
+        attackRange: 220,
+        aggroRange: 410,
         tuViDrop: 160,
         stoneDrop: 95,
         radius: 32,
+        archetype: 'boss',
+        preferredRange: 140,
+        windupDuration: 1.05,
       };
     case 'ice_wolf':
       return {
         hp: 190,
-        speed: 126,
+        speed: 132,
         damage: 21,
-        attackRange: 50,
-        aggroRange: 270,
+        attackRange: 66,
+        aggroRange: 275,
         tuViDrop: 34,
         stoneDrop: 18,
         radius: 17,
+        archetype: 'melee',
+        preferredRange: 54,
+        windupDuration: 0.35,
+      };
+    case 'snow_sprite':
+      return {
+        hp: 155,
+        speed: 92,
+        damage: 22,
+        attackRange: 245,
+        aggroRange: 300,
+        tuViDrop: 38,
+        stoneDrop: 20,
+        radius: 16,
+        archetype: 'ranged',
+        preferredRange: 185,
+        windupDuration: 0.52,
       };
     case 'ice_golem':
       return {
         hp: 290,
-        speed: 82,
+        speed: 84,
         damage: 28,
-        attackRange: 62,
-        aggroRange: 250,
+        attackRange: 70,
+        aggroRange: 255,
         tuViDrop: 48,
         stoneDrop: 26,
         radius: 20,
+        archetype: 'melee',
+        preferredRange: 58,
+        windupDuration: 0.42,
       };
     case 'ice_phoenix_boss':
       return {
         hp: 3400,
         speed: 106,
         damage: 42,
-        attackRange: 135,
-        aggroRange: 420,
+        attackRange: 245,
+        aggroRange: 440,
         tuViDrop: 240,
         stoneDrop: 145,
         radius: 34,
+        archetype: 'boss',
+        preferredRange: 150,
+        windupDuration: 1.05,
       };
   }
+}
+
+/**
+ * Pure geometric hit-test for all Boss red telegraph shapes (Circle, Line Beam, Cone Fan, Enrage Nova).
+ */
+export function isPointInTelegraph(
+  x: number,
+  y: number,
+  h: BossTelegraph,
+  padding = 0
+): boolean {
+  const dx = x - h.x;
+  const dy = y - h.y;
+  if (h.shape === 'circle' || h.shape === 'nova') {
+    const r = h.radius + padding;
+    return dx * dx + dy * dy <= r * r;
+  }
+
+  const cos = Math.cos(h.angle);
+  const sin = Math.sin(h.angle);
+  const along = dx * cos + dy * sin;
+  const perp = -dx * sin + dy * cos;
+
+  if (h.shape === 'line') {
+    return (
+      along >= -padding &&
+      along <= h.length + padding &&
+      Math.abs(perp) <= h.width * 0.5 + padding
+    );
+  }
+
+  // Cone / Fan shape (h.width stores half-angle in radians)
+  const dist = Math.hypot(dx, dy);
+  if (dist > h.length + padding) return false;
+  if (dist < 14 + padding) return true;
+  let diff = Math.atan2(dy, dx) - h.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= h.width + 0.06;
+}
+
+/**
+ * Computes a normalized escape vector for an online cultivator bot standing inside one or more Boss red telegraphs.
+ * Returns null if the position is already safe!
+ */
+export function computeHazardEvadeVector(
+  x: number,
+  y: number,
+  hazards: BossTelegraph[]
+): Vec2 | null {
+  let sumX = 0;
+  let sumY = 0;
+  let insideAny = false;
+
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i];
+    if (!isPointInTelegraph(x, y, h, 14)) continue;
+    insideAny = true;
+
+    if (h.shape === 'circle' || h.shape === 'nova') {
+      const dx = x - h.x;
+      const dy = y - h.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 1) {
+        sumX += dx / d;
+        sumY += dy / d;
+      } else {
+        sumX += 1;
+      }
+    } else {
+      // For Line or Cone, dash perpendicularly sideways out of the beam/fan!
+      const cos = Math.cos(h.angle);
+      const sin = Math.sin(h.angle);
+      const perp = -(x - h.x) * sin + (y - h.y) * cos;
+      const side = perp >= 0 ? 1 : -1;
+      // Normal perpendicular vector (-sin, cos) * side
+      sumX += -sin * side;
+      sumY += cos * side;
+    }
+  }
+
+  if (!insideAny) return null;
+  const len = Math.hypot(sumX, sumY);
+  if (len < 0.01) return { x: 1, y: 0 };
+  return { x: sumX / len, y: sumY / len };
 }
 
 export function createInitialQuests(claimedIds: string[] = []): QuestProgress[] {

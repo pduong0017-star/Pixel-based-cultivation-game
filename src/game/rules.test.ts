@@ -4,10 +4,14 @@ import { NetworkManager } from './networkManager';
 import {
   canAttackRemotePlayer,
   canBreakthrough,
+  computeHazardEvadeVector,
   createInitialQuests,
   findAutoAimTarget,
   getDerivedPlayerStats,
+  getEnemyArchetype,
+  getEnemyStats,
   getUpgradeCost,
+  isPointInTelegraph,
   isSkillUnlocked,
   mapPointerDeltaToLocal,
   normalizeVector,
@@ -199,3 +203,246 @@ test('landscape rotation gating and 90-degree rotated joystick pointer mapping a
   assert.deepEqual(mapPointerDeltaToLocal(30, 0, true), { x: 0, y: -30 });
   assert.deepEqual(mapPointerDeltaToLocal(-30, 0, true), { x: 0, y: 30 });
 });
+
+test('modular CharacterRenderer rig solves all 6 animation states, AppearanceConfig presets, and trailing hair/ribbon physics', async () => {
+  const {
+    computeRigPose,
+    createSecondaryMotionState,
+    getAppearanceForCultivator,
+    updateSecondaryMotion,
+  } = await import('./characterRenderer');
+
+  const jadeLv0 = getAppearanceForCultivator('jade', 0);
+  const crimsonLv3 = getAppearanceForCultivator('crimson', 3);
+  assert.notEqual(jadeLv0.robePrimary, crimsonLv3.robePrimary);
+  assert.notEqual(jadeLv0.hairStyle, crimsonLv3.hairStyle);
+  assert.ok(crimsonLv3.orbitingSwords > jadeLv0.orbitingSwords);
+
+  // 1. Idle breathing
+  const idleA = computeRigPose({
+    animState: 'idle',
+    facing: 'down',
+    vx: 0,
+    vy: 0,
+    time: 0.5,
+    stridePhase: 0,
+    comboStep: 0,
+    actionProgress: 0,
+    aimAngle: 0,
+  });
+  assert.ok(Math.abs(idleA.bodyY) > 0.1);
+
+  // 2. Run lean & stride
+  const runPose = computeRigPose({
+    animState: 'run',
+    facing: 'right',
+    vx: 200,
+    vy: 0,
+    time: 1,
+    stridePhase: 1.2,
+    comboStep: 0,
+    actionProgress: 0,
+    aimAngle: 0,
+  });
+  assert.ok(runPose.leanRad > 0.05);
+  assert.notEqual(runPose.leftFootX, runPose.rightFootX);
+
+  // 3. Dash stretch
+  const dashPose = computeRigPose({
+    animState: 'dash',
+    facing: 'right',
+    vx: 500,
+    vy: 0,
+    time: 1,
+    stridePhase: 0,
+    comboStep: 0,
+    actionProgress: 0,
+    aimAngle: 0,
+  });
+  assert.ok(dashPose.scaleX > 1.1 && dashPose.scaleY < 0.92);
+
+  // 4. 3-hit Attack combo: distinct swing angles + stronger 3rd-hit lunge
+  const hit1 = computeRigPose({
+    animState: 'attack',
+    facing: 'right',
+    vx: 0,
+    vy: 0,
+    time: 1,
+    stridePhase: 0,
+    comboStep: 0,
+    actionProgress: 0.2,
+    aimAngle: 0,
+  });
+  const hit2 = computeRigPose({
+    animState: 'attack',
+    facing: 'right',
+    vx: 0,
+    vy: 0,
+    time: 1,
+    stridePhase: 0,
+    comboStep: 1,
+    actionProgress: 0.2,
+    aimAngle: 0,
+  });
+  const hit3 = computeRigPose({
+    animState: 'attack',
+    facing: 'right',
+    vx: 0,
+    vy: 0,
+    time: 1,
+    stridePhase: 0,
+    comboStep: 2,
+    actionProgress: 0.5,
+    aimAngle: 0,
+  });
+  assert.notEqual(hit1.swordAngle, hit2.swordAngle);
+  assert.ok(hit3.lungeX > hit1.lungeX && hit3.swordsAiming === true);
+
+  // 5. Cast skill seal
+  const castPose = computeRigPose({
+    animState: 'skill',
+    facing: 'right',
+    vx: 0,
+    vy: 0,
+    time: 1,
+    stridePhase: 0,
+    comboStep: 0,
+    actionProgress: 0.5,
+    aimAngle: 0.4,
+  });
+  assert.equal(castPose.castingSeal, true);
+  assert.equal(castPose.swordsAiming, true);
+
+  // 6. Meditate levitation & folded Daoist lap hands
+  const medPose = computeRigPose({
+    animState: 'meditate',
+    facing: 'down',
+    vx: 0,
+    vy: 0,
+    time: 1,
+    stridePhase: 0,
+    comboStep: 0,
+    actionProgress: 0,
+    aimAngle: 0,
+  });
+  assert.equal(medPose.isMeditating, true);
+  assert.ok(medPose.bodyY < -5 && medPose.shadowScale < 0.85);
+  assert.ok(Math.abs(medPose.leftHandX) <= 5 && Math.abs(medPose.rightHandX) <= 5);
+  assert.ok(medPose.leftHandY < -6 && medPose.rightHandY < -6);
+
+  // Dual arms & hands swing in run and track sword in attack
+  assert.notEqual(runPose.leftHandX, runPose.rightHandX);
+  assert.ok(Number.isFinite(hit1.leftHandX) && Number.isFinite(hit1.rightHandX));
+  assert.ok(Number.isFinite(castPose.sealX) && Number.isFinite(castPose.sealY));
+
+  // Secondary motion physics: moving right trails hair & ribbon to the left (-X)
+  const motion = createSecondaryMotionState(100, 100);
+  updateSecondaryMotion(motion, 100, 100, 0, 0, 'idle', 0, 0, 0.016);
+  let cx = 100;
+  for (let i = 0; i < 20; i++) {
+    cx += 4;
+    updateSecondaryMotion(motion, cx, 100, 240, 0, 'run', 0, i * 0.016, 0.016);
+  }
+  assert.ok(motion.hairNodes[2].x < -1, 'hair tail should trail behind rightward movement');
+  assert.ok(motion.ribbonNodes[2].x < -1, 'silk ribbon should trail behind rightward movement');
+  assert.ok(motion.stridePhase > 1, 'stridePhase should advance while running');
+});
+
+test('melee vs ranged enemy archetypes, preferred ranges, and Zone 1/2 rosters are distinct', () => {
+  assert.equal(getEnemyArchetype('wolf_fiend'), 'melee');
+  assert.equal(getEnemyArchetype('ice_wolf'), 'melee');
+  assert.equal(getEnemyArchetype('bamboo_mage'), 'ranged');
+  assert.equal(getEnemyArchetype('snow_sprite'), 'ranged');
+  assert.equal(getEnemyArchetype('blossom_demon'), 'ranged');
+  assert.equal(getEnemyArchetype('world_boss'), 'boss');
+  assert.equal(getEnemyArchetype('ice_phoenix_boss'), 'boss');
+
+  const wolf = getEnemyStats('wolf_fiend');
+  const mage = getEnemyStats('bamboo_mage');
+  const sprite = getEnemyStats('snow_sprite');
+  assert.ok(mage.preferredRange > wolf.preferredRange * 2);
+  assert.ok(sprite.windupDuration >= 0.5 && wolf.windupDuration >= 0.3);
+
+  assert.ok(THANH_VAN_CONFIG.monsterSpawns.some((s) => s.kind === 'wolf_fiend'));
+  assert.ok(THANH_VAN_CONFIG.monsterSpawns.some((s) => s.kind === 'bamboo_mage'));
+  assert.ok(HUYEN_BANG_CONFIG.monsterSpawns.some((s) => s.kind === 'ice_wolf'));
+  assert.ok(HUYEN_BANG_CONFIG.monsterSpawns.some((s) => s.kind === 'snow_sprite'));
+});
+
+test('Boss red-telegraph hit geometry (circle, nova, line, cone) and bot auto-dash evasion work', () => {
+  const circleHazard = {
+    id: 1,
+    bossId: 'boss_thanh_van',
+    bossKind: 'world_boss' as const,
+    skillKind: 'multi_circle' as const,
+    shape: 'circle' as const,
+    x: 500,
+    y: 500,
+    radius: 60,
+    angle: 0,
+    length: 0,
+    width: 0,
+    timer: 0.85,
+    maxTimer: 1.05,
+    damage: 30,
+  };
+  assert.equal(isPointInTelegraph(520, 510, circleHazard), true);
+  assert.equal(isPointInTelegraph(620, 500, circleHazard), false);
+
+  const lineHazard = {
+    ...circleHazard,
+    id: 2,
+    skillKind: 'breath_sweep' as const,
+    shape: 'line' as const,
+    angle: 0,
+    length: 260,
+    width: 72,
+  };
+  assert.equal(isPointInTelegraph(640, 510, lineHazard), true);
+  assert.equal(isPointInTelegraph(640, 580, lineHazard), false);
+
+  const coneHazard = {
+    ...circleHazard,
+    id: 3,
+    skillKind: 'breath_sweep' as const,
+    shape: 'cone' as const,
+    angle: 0,
+    length: 240,
+    width: 0.45,
+  };
+  assert.equal(isPointInTelegraph(620, 515, coneHazard), true);
+  assert.equal(isPointInTelegraph(400, 500, coneHazard), false);
+
+  const evade = computeHazardEvadeVector(510, 500, [circleHazard]);
+  assert.ok(evade !== null);
+  assert.ok(evade.x > 0.5, 'evade vector should point away from circle center');
+
+  // Verify online cultivator bot automatically triggers Thuấn Bộ ('dash') out of a Boss red zone!
+  const net = new NetworkManager();
+  net.connect('local_player', 'Thanh Phong');
+  const bot = net.getRemotePlayers()[0];
+  const dangerOnBot = { ...circleHazard, x: bot.x, y: bot.y, radius: 75 };
+
+  let dashed = false;
+  const startX = bot.x;
+  const startY = bot.y;
+  for (let i = 0; i < 12; i++) {
+    net.update(0.04, {
+      bossAlive: true,
+      bossPosition: BOSS_ALTAR_CENTER,
+      activeMonsters: [],
+      bossTelegraphs: [dangerOnBot],
+    });
+    if (net.getRemotePlayers()[0].animState === 'dash') {
+      dashed = true;
+    }
+  }
+  const movedDist = Math.hypot(
+    net.getRemotePlayers()[0].x - startX,
+    net.getRemotePlayers()[0].y - startY
+  );
+  assert.equal(dashed, true, 'bot should trigger dash (Thuấn Bộ) to dodge Boss red zone');
+  assert.ok(movedDist > 60, 'bot should dash rapidly away from the red hazard');
+  net.disconnect();
+});
+

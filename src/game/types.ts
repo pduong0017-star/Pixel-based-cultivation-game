@@ -38,11 +38,38 @@ export type EnemyKind =
   | 'fox_spirit'
   | 'wolf_fiend'
   | 'blossom_demon'
+  | 'bamboo_mage'
   | 'sword_golem'
   | 'world_boss'
   | 'ice_wolf'
+  | 'snow_sprite'
   | 'ice_golem'
   | 'ice_phoenix_boss';
+
+export type EnemyArchetype = 'melee' | 'ranged' | 'boss';
+
+export type BossTelegraphShape = 'circle' | 'line' | 'cone' | 'nova';
+
+export type BossSkillKind = 'multi_circle' | 'breath_sweep' | 'enrage_nova';
+
+export interface BossTelegraph {
+  id: number;
+  bossId: string;
+  bossKind: 'world_boss' | 'ice_phoenix_boss';
+  skillKind: BossSkillKind;
+  shape: BossTelegraphShape;
+  x: number;
+  y: number;
+  /** Used by circle & nova */
+  radius: number;
+  /** Used by line & cone */
+  angle: number;
+  length: number;
+  width: number; // full width for line, or half-angle in radians for cone
+  timer: number;
+  maxTimer: number;
+  damage: number;
+}
 
 export type NpcRole = 'elder' | 'merchant' | 'boatman';
 

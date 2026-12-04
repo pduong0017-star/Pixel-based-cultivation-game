@@ -194,8 +194,17 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           type="button"
           data-testid="btn-meditate"
           aria-label="Tọa Thiền"
-          onClick={onMeditate}
+          aria-pressed={hud.isMeditating}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            setPressed('meditate');
+            onMeditate();
+          }}
+          onPointerUp={() => setPressed(null)}
+          onPointerCancel={() => setPressed(null)}
           className={`touch-btn pointer-events-auto flex flex-col items-center justify-center rounded-full w-[42px] h-[42px] sm:w-[46px] sm:h-[46px] border ${
+            pressed === 'meditate' ? 'scale-92' : 'scale-100'
+          } ${
             hud.isMeditating
               ? 'bg-teal-500/32 border-teal-300 text-teal-100 ring-2 ring-teal-300/50'
               : 'bg-[#081322]/76 border-teal-400/50 text-teal-200'

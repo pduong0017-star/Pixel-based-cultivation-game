@@ -1,5 +1,6 @@
-import { getRealmConfig, vectorToDirection4 } from './rules';
+import { computeHazardEvadeVector, getRealmConfig, vectorToDirection4 } from './rules';
 import type {
+  BossTelegraph,
   ChatMessage,
   LocalPlayerSyncPayload,
   PlayableZoneId,
@@ -13,6 +14,7 @@ export interface WorldNetworkContext {
   bossAlive: boolean;
   bossPosition: Vec2;
   activeMonsters: Array<{ id: string; x: number; y: number }>;
+  bossTelegraphs?: BossTelegraph[];
 }
 
 /**
@@ -180,6 +182,10 @@ interface BotBrain {
   waypoint: Vec2;
   aiTimer: number;
   skillCooldown: number;
+  skillAnimTimer: number;
+  dashTimer: number;
+  dashCooldown: number;
+  dashDir: Vec2;
   chatCooldown: number;
 }
 
@@ -264,6 +270,10 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         waypoint: { ...home },
         aiTimer: 1.5 + idx * 0.7,
         skillCooldown: 2 + idx * 0.6,
+        skillAnimTimer: 0,
+        dashTimer: 0,
+        dashCooldown: 0,
+        dashDir: { x: 1, y: 0 },
         chatCooldown: 5 + idx * 3.5,
       };
     });
@@ -352,7 +362,52 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
 
       b.aiTimer -= dt;
       b.skillCooldown = Math.max(0, b.skillCooldown - dt);
+      b.skillAnimTimer = Math.max(0, b.skillAnimTimer - dt);
+      b.dashCooldown = Math.max(0, b.dashCooldown - dt);
       b.chatCooldown -= dt;
+
+      // 1. Active Thuấn Bộ evasion dash movement!
+      if (b.dashTimer > 0) {
+        b.dashTimer -= dt;
+        const dashSpeed = 485;
+        st.vx = b.dashDir.x * dashSpeed;
+        st.vy = b.dashDir.y * dashSpeed;
+        st.x = Math.max(80, Math.min(zc.width - 80, st.x + st.vx * dt));
+        st.y = Math.max(80, Math.min(zc.height - 80, st.y + st.vy * dt));
+        st.facing = vectorToDirection4(st.vx, st.vy, st.facing);
+        st.animState = 'dash';
+        if (b.dashTimer <= 0) {
+          st.animState = 'idle';
+        }
+        continue;
+      }
+
+      // 2. Boss Red Telegraph Evasion: Bots automatically Thuấn Bộ out of Boss danger zones!
+      const telegraphs = ctx.bossTelegraphs;
+      if (telegraphs && telegraphs.length > 0) {
+        const evade = computeHazardEvadeVector(st.x, st.y, telegraphs);
+        if (evade) {
+          if (b.dashCooldown <= 0) {
+            b.dashDir = evade;
+            b.dashTimer = 0.24;
+            b.dashCooldown = 1.35;
+            st.vx = evade.x * 485;
+            st.vy = evade.y * 485;
+            st.facing = vectorToDirection4(evade.x, evade.y, st.facing);
+            st.animState = 'dash';
+            if (!st.chatBubble && Math.random() < 0.38) {
+              const callouts = ['Thuấn Bộ né chiêu!', 'Né vùng đỏ!', 'Cẩn thận Boss xả chiêu!'];
+              st.chatBubble = callouts[i % callouts.length];
+              st.chatBubbleTimer = 2.0;
+            }
+            continue;
+          } else {
+            // Dash on cooldown -> sprint quickly toward safety
+            this.moveBotToward(st, st.x + evade.x * 90, st.y + evade.y * 90, 172, dt);
+            continue;
+          }
+        }
+      }
 
       if (b.chatCooldown <= 0) {
         b.chatCooldown = 14 + Math.random() * 14;
@@ -411,7 +466,15 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         const dx = targetEnemy.x - st.x;
         const dy = targetEnemy.y - st.y;
         const dist = Math.hypot(dx, dy);
-        const preferredDist = shouldRaidBoss ? 125 + (i % 3) * 28 : 92;
+        const preferredDist = shouldRaidBoss ? 132 + (i % 3) * 28 : 96;
+
+        if (b.skillAnimTimer > 0) {
+          st.vx = 0;
+          st.vy = 0;
+          st.facing = vectorToDirection4(dx, dy, st.facing);
+          st.animState = 'skill';
+          continue;
+        }
 
         if (dist > preferredDist + 30) {
           let goalX = targetEnemy.x;
@@ -430,6 +493,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
 
           if (b.skillCooldown <= 0) {
             b.skillCooldown = 2.4 + Math.random() * 1.8;
+            b.skillAnimTimer = 0.34;
             const skillChoice: SkillId =
               b.cfg.realmLevel >= 2 && Math.random() > 0.55 ? 'sword_rain' : 'swords';
             st.animState = 'skill';

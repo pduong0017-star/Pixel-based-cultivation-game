@@ -604,6 +604,92 @@ const BLOSSOM_DEMON_1 = [
   '..................',
 ];
 
+// Ranged Mob Zone 1: Trúc Yêu Pháp Sư (Bamboo Spirit Mage with glowing emerald orb & staff!)
+const BAMBOO_MAGE_0 = [
+  '......KKKKKK......',
+  '....KKGGGGGGKK....',
+  '...KGGDDDDDDGGK...',
+  '..KGGDKKKKKKDGGK..',
+  '..KGDKKEKKEKKDGK..',
+  '...KDKWKKKKWKDK...',
+  '....KKGYYYYGKK.KCK',
+  '...KGGGGGGGGGGKWCW',
+  '..KGGDGGGGGGDGGKCK',
+  '..KGDKGGGGGGKDGKDK',
+  '...KK.KGGGGK.KK.KD',
+  '.....KGGYYGGK...KD',
+  '.....KGGDDGGK...KD',
+  '....KGGDDDDGGK..KK',
+  '....KKDDDDDDKK....',
+  '......KKKKKK......',
+  '..................',
+  '..................',
+];
+
+const BAMBOO_MAGE_1 = [
+  '..................',
+  '......KKKKKK......',
+  '....KKGGGGGGKK....',
+  '...KGGDDDDDDGGK...',
+  '..KGGDKKKKKKDGGK..',
+  '..KGDKKEKKEKKDGK..',
+  '...KDKWKKKKWKDKCK.',
+  '....KKGYYYYGKKWCW.',
+  '...KGGGGGGGGGGKCK.',
+  '..KGGDGGGGGGDGGKDK',
+  '..KGDKGGGGGGKDGKD.',
+  '...KK.KGGGGK.KKKD.',
+  '.....KGGYYGGK..KD.',
+  '....KGGDDDDGGK.KK.',
+  '....KKDDDDDDKK....',
+  '......KKKKKK......',
+  '..................',
+  '..................',
+];
+
+// Ranged Mob Zone 2: Tuyết Tinh Linh (Floating Ice Crystal Sprite with frost halo & crystal wings!)
+const SNOW_SPRITE_0 = [
+  '.......KKKK.......',
+  '......KWWWWK......',
+  '....KKWCCCCWKK....',
+  '...KCCWWWWWWCCK...',
+  '..KCCWKWWWWKWCCK..',
+  '.KBBKWKBBBBKWKBBK.',
+  'KBBWKCCWWWWCCKWBBK',
+  'KBBWKKCCCCCCKKWBBK',
+  '.KKBBKCCWWCCKBBKK.',
+  '...KK.KCCCCK.KK...',
+  '.....KCCWWCCK.....',
+  '....KBBCCCCBBK....',
+  '.....KBBCCBBK.....',
+  '......KBBBBK......',
+  '.......KCCK.......',
+  '........KK........',
+  '..................',
+  '..................',
+];
+
+const SNOW_SPRITE_1 = [
+  '..................',
+  '.......KKKK.......',
+  '......KWWWWK......',
+  '....KKWCCCCWKK....',
+  '...KCCWWWWWWCCK...',
+  '..KCCWKWWWWKWCCK..',
+  '.KBBKWKBBBBKWKBBK.',
+  '.KBBKCCWWWWCCKBBK.',
+  'KBBWKKCCCCCCKKWBBK',
+  '.KKBBKCCWWCCKBBKK.',
+  '....KKKCCCCKKK....',
+  '.....KCCWWCCK.....',
+  '....KBBCCCCBBK....',
+  '.....KBBCCBBK.....',
+  '......KBBBBK......',
+  '.......KCCK.......',
+  '........KK........',
+  '..................',
+];
+
 const SWORD_GOLEM_0 = [
   '......KKKKKK......',
   '.....KAAAAAAK.....',
@@ -1987,6 +2073,26 @@ export function getTopDownSpriteBank(): TopDownSpriteBank {
       bakeGrid(BLOSSOM_DEMON_0, { K: '#140c1c', P: '#e879f9', W: '#fdf4ff', Y: '#facc15', G: '#16a34a' }),
       bakeGrid(BLOSSOM_DEMON_1, { K: '#140c1c', P: '#e879f9', W: '#fdf4ff', Y: '#facc15', G: '#16a34a' }),
     ],
+    bamboo_mage: [
+      bakeGrid(BAMBOO_MAGE_0, {
+        K: '#091512',
+        G: '#10b981',
+        D: '#065f46',
+        Y: '#fde047',
+        E: '#5eead4',
+        W: '#ecfdf5',
+        C: '#34d399',
+      }),
+      bakeGrid(BAMBOO_MAGE_1, {
+        K: '#091512',
+        G: '#10b981',
+        D: '#065f46',
+        Y: '#fde047',
+        E: '#5eead4',
+        W: '#ecfdf5',
+        C: '#34d399',
+      }),
+    ],
     sword_golem: [
       bakeGrid(SWORD_GOLEM_0, { K: '#0b0f19', A: '#64748b', C: '#38bdf8', G: '#facc15' }),
       bakeGrid(SWORD_GOLEM_1, { K: '#0b0f19', A: '#64748b', C: '#38bdf8', G: '#facc15' }),
@@ -1998,6 +2104,10 @@ export function getTopDownSpriteBank(): TopDownSpriteBank {
     ice_wolf: [
       bakeGrid(WOLF_FIEND_0, { K: '#0f172a', D: '#60a5fa', R: '#38bdf8', W: '#f0f9ff', G: '#bae6fd' }),
       bakeGrid(WOLF_FIEND_1, { K: '#0f172a', D: '#60a5fa', R: '#38bdf8', W: '#f0f9ff', G: '#bae6fd' }),
+    ],
+    snow_sprite: [
+      bakeGrid(SNOW_SPRITE_0, { K: '#0b1e36', W: '#f8fafc', C: '#7dd3fc', B: '#0284c7' }),
+      bakeGrid(SNOW_SPRITE_1, { K: '#0b1e36', W: '#f8fafc', C: '#7dd3fc', B: '#0284c7' }),
     ],
     ice_golem: [
       bakeGrid(SWORD_GOLEM_0, { K: '#0c1c30', A: '#38bdf8', C: '#e0f2fe', G: '#93c5fd' }),
