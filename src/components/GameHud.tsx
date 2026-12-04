@@ -23,6 +23,7 @@ interface GameHudProps {
   onSendChat: (text: string) => void;
   onUsePill: (kind: 'hp' | 'mp') => void;
   onOpenShop: () => void;
+  onOpenWorldMap: () => void;
   onToggleLandscape: () => void;
   onToggleFullscreen: () => void;
   onToggleMute: () => void;
@@ -37,6 +38,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onSendChat,
   onUsePill,
   onOpenShop,
+  onOpenWorldMap,
   onToggleLandscape,
   onToggleFullscreen,
   onToggleMute,
@@ -182,11 +184,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               </div>
             </div>
           ) : (
-            <div className="px-2.5 py-1 rounded-md bg-[#060c18]/78 border border-slate-700/70 text-[10px] text-center">
+            <div className="px-2.5 py-1 rounded-md bg-[#060c18]/80 border border-slate-700/70 text-[10px] text-center">
               <span className="font-semibold text-amber-200">
                 {hud.boss.alive
-                  ? 'Boss Huyết Ma Long đang ở Cổ Kiếm Đàn (Bắc)'
-                  : `Boss hồi sinh sau ${hud.boss.respawnIn}s`}
+                  ? `${hud.zoneName} · Boss ${hud.boss.name.split('·')[0].trim()} (Bắc)`
+                  : `${hud.zoneName} · Boss hồi sinh sau ${hud.boss.respawnIn}s`}
               </span>
             </div>
           )}
@@ -254,7 +256,11 @@ export const GameHud: React.FC<GameHudProps> = ({
             </button>
           </div>
 
-          <Minimap hud={hud} onToggleCombatMode={onToggleCombatMode} />
+          <Minimap
+            hud={hud}
+            onToggleCombatMode={onToggleCombatMode}
+            onOpenWorldMap={onOpenWorldMap}
+          />
         </div>
       </div>
 

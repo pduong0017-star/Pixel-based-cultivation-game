@@ -1,6 +1,24 @@
-export type GamePhase = 'title' | 'playing' | 'paused' | 'npc' | 'gameover';
+export type GamePhase = 'title' | 'playing' | 'paused' | 'npc' | 'world_map' | 'gameover';
 
-export type RegionId = 'thanh_van_tran' | 'rung_truc' | 'co_kiem_dan';
+export type ZoneId =
+  | 'thanh_van_chau'
+  | 'huyen_bang_coc'
+  | 'xich_hoa_hoang_mac'
+  | 'van_doc_dam_lay'
+  | 'loi_minh_son_mach'
+  | 'u_minh_co_thanh'
+  | 'dang_tien_dai';
+
+export type PlayableZoneId = 'thanh_van_chau' | 'huyen_bang_coc';
+
+export type RegionId =
+  | 'ben_linh_chu'
+  | 'thanh_van_tran'
+  | 'rung_truc'
+  | 'co_kiem_dan'
+  | 'tuyet_cang'
+  | 'bang_lam'
+  | 'han_bang_dan';
 
 export type Direction4 = 'down' | 'up' | 'left' | 'right';
 
@@ -21,13 +39,18 @@ export type EnemyKind =
   | 'wolf_fiend'
   | 'blossom_demon'
   | 'sword_golem'
-  | 'world_boss';
+  | 'world_boss'
+  | 'ice_wolf'
+  | 'ice_golem'
+  | 'ice_phoenix_boss';
 
-export type NpcRole = 'elder' | 'merchant';
+export type NpcRole = 'elder' | 'merchant' | 'boatman';
 
 export type SkillId = 'swords' | 'sword_rain' | 'thunder_chain' | 'taiji_domain';
 
 export type UpgradeId = 'flying_sword' | 'qi_meridian' | 'jade_body';
+
+export type AmbientParticleTheme = 'petals' | 'bamboo' | 'embers' | 'snow';
 
 export interface Vec2 {
   x: number;
@@ -48,19 +71,46 @@ export interface RealmConfig {
   unlockSummary: string;
 }
 
+export type PropKind =
+  | 'bamboo_cluster'
+  | 'spirit_pine'
+  | 'stone_lantern'
+  | 'ancient_pillar'
+  | 'broken_sword'
+  | 'qi_fountain'
+  | 'rock_cluster'
+  | 'mountain_gate'
+  | 'pavilion_alchemy'
+  | 'pavilion_library'
+  | 'plaza_wall_h'
+  | 'plaza_wall_v'
+  | 'lotus_pond'
+  | 'sword_statue'
+  | 'spirit_ship'
+  | 'ice_crystal_large'
+  | 'ice_crystal_small'
+  | 'snow_pine'
+  | 'ice_pillar'
+  | 'frost_lantern';
+
 export interface WorldProp {
   id: string;
-  kind:
-    | 'bamboo_cluster'
-    | 'spirit_pine'
-    | 'stone_lantern'
-    | 'ancient_pillar'
-    | 'broken_sword'
-    | 'qi_fountain'
-    | 'rock_cluster';
+  kind: PropKind;
   x: number;
   y: number; // ground baseline (used for Y-sorting & foot collider)
-  radius: number; // solid collision radius at feet (0 if non-solid)
+  radius: number; // circular footprint collider radius (0 if box or non-solid)
+  /** Optional rectangular foundation collider centered on (x, y + colliderOffsetY) */
+  colliderW?: number;
+  colliderH?: number;
+  colliderOffsetY?: number;
+  /** Optional archway pillar colliders on left/right edges so players walk through center */
+  archHalfGap?: number;
+  archPillarRadius?: number;
+  /** Optional custom sortY override (e.g. ground-level lotus pond sorts behind characters) */
+  sortYOffset?: number;
+  /** Warm/icy light halo drawn around lanterns or crystals */
+  glowColor?: string;
+  glowRadius?: number;
 }
 
 export interface WorldNpc {
@@ -163,7 +213,7 @@ export interface LocalPlayerSyncPayload {
 export interface MinimapDot {
   x: number;
   y: number;
-  kind: 'player' | 'remote' | 'enemy' | 'boss' | 'npc';
+  kind: 'player' | 'remote' | 'enemy' | 'boss' | 'npc' | 'dock';
 }
 
 export interface BossHudSnapshot {
@@ -199,10 +249,13 @@ export interface HudSnapshot {
   hpPills: number;
   mpPills: number;
   combatMode: CombatMode;
-  // World & Region
+  // World Zone & Region
+  zoneId: PlayableZoneId;
+  zoneName: string;
   regionId: RegionId;
   regionName: string;
   isSafeZone: boolean;
+  nearDock: boolean;
   playerX: number;
   playerY: number;
   worldWidth: number;
@@ -244,4 +297,5 @@ export interface SavedMmorpgData {
   upgrades: UpgradeLevels;
   monstersSlain: number;
   claimedQuestIds: string[];
+  zoneId?: PlayableZoneId;
 }

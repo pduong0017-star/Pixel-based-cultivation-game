@@ -4,6 +4,7 @@ import {
   Flame,
   Lock,
   MessageSquare,
+  Ship,
   Sparkles,
   Sword,
   Swords,
@@ -20,6 +21,7 @@ interface ActionButtonsProps {
   onMeditate: () => void;
   onBreakthrough: () => void;
   onInteractNpc: () => void;
+  onOpenWorldMap: () => void;
 }
 
 function RadialSweep({ ratio, stroke, size }: { ratio: number; stroke: string; size: number }) {
@@ -79,6 +81,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
   onMeditate,
   onBreakthrough,
   onInteractNpc,
+  onOpenWorldMap,
 }) => {
   const [pressed, setPressed] = useState<string | null>(null);
 
@@ -160,7 +163,19 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           </button>
         )}
 
-        {hud.nearbyNpc && (
+        {(hud.nearDock || hud.nearbyNpc?.role === 'boatman') && (
+          <button
+            type="button"
+            data-testid="btn-board-linh-chu"
+            onClick={onOpenWorldMap}
+            className="touch-btn pointer-events-auto flex items-center gap-1.5 min-h-[38px] px-3 py-1 rounded-lg bg-[#082436]/94 border-2 border-cyan-300 text-cyan-100 font-display text-xs font-bold ring-2 ring-cyan-400/35"
+          >
+            <Ship className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>Lên Linh Chu</span>
+          </button>
+        )}
+
+        {hud.nearbyNpc && hud.nearbyNpc.role !== 'boatman' && (
           <button
             type="button"
             data-testid="btn-interact-npc"

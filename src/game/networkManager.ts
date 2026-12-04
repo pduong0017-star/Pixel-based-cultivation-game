@@ -2,11 +2,12 @@ import { getRealmConfig, vectorToDirection4 } from './rules';
 import type {
   ChatMessage,
   LocalPlayerSyncPayload,
+  PlayableZoneId,
   RemotePlayerState,
   SkillId,
   Vec2,
 } from './types';
-import { BAMBOO_FARM_CENTER, BOSS_ALTAR_CENTER, PLAZA_CENTER } from './worldMap';
+import { getZoneConfig } from './zoneConfig';
 
 export interface WorldNetworkContext {
   bossAlive: boolean;
@@ -16,12 +17,13 @@ export interface WorldNetworkContext {
 
 /**
  * Clean transport contract so the simulated multiplayer layer can be replaced
- * with Firebase Realtime Database (e.g. /rooms/main/players & /chat)
+ * with Firebase Realtime Database (e.g. /zones/{zoneId}/players & /chat)
  * without changing a single line of engine.ts or React UI.
  */
 export interface INetworkTransport {
   connect(localPlayerId: string, localPlayerName: string): void;
   disconnect(): void;
+  switchZone(zoneId: PlayableZoneId): void;
   pushLocalState(payload: LocalPlayerSyncPayload): void;
   broadcastChat(sender: string, senderRealm: string, text: string): void;
   broadcastSystem(channel: 'system' | 'boss', text: string): void;
@@ -37,8 +39,9 @@ interface SimulatedBotConfig {
   realmLevel: number;
   robeTheme: RemotePlayerState['robeTheme'];
   role: 'meditator' | 'farmer' | 'boss_hunter';
-  home: Vec2;
-  phrases: string[];
+  offsetFromSafe: Vec2;
+  offsetFromFarm: Vec2;
+  phrasesByZone: Record<PlayableZoneId, string[]>;
 }
 
 const SIMULATED_BOTS: SimulatedBotConfig[] = [
@@ -48,12 +51,20 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     realmLevel: 3,
     robeTheme: 'azure',
     role: 'boss_hunter',
-    home: { x: 1360, y: 1460 },
-    phrases: [
-      'Huyết Ma Long sắp hồi sinh, anh em tập hợp Cổ Kiếm Đàn!',
-      'Kiếm ý thông thiên — Vạn Kiếm Quy Tông!',
-      'Đạo hữu nào đi săn Boss cùng không?',
-    ],
+    offsetFromSafe: { x: -110, y: 65 },
+    offsetFromFarm: { x: -120, y: -120 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Huyết Ma Long sắp hồi sinh, anh em tập hợp Cổ Kiếm Đàn!',
+        'Kiếm ý thông thiên — Vạn Kiếm Quy Tông!',
+        'Qua Bến Linh Chu phía Tây bay sang Huyền Băng Cốc săn Băng Phượng nào!',
+      ],
+      huyen_bang_coc: [
+        'Băng Phượng tại Hàn Băng Tế Đàn phía Bắc cực mạnh, anh em lên hợp lực!',
+        'Tinh thể băng nơi đây tụ linh khí rất dồi dào!',
+        'Kiếm ý phá băng — Vạn Kiếm Quy Tông!',
+      ],
+    },
   },
   {
     id: 'bot_2',
@@ -61,12 +72,20 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     realmLevel: 2,
     robeTheme: 'violet',
     role: 'meditator',
-    home: { x: 1330, y: 1390 },
-    phrases: [
-      'Đài phun linh khí ở Thanh Vân Trấn hồi tu vi nhanh quá.',
-      'Sắp đủ tu vi độ Lôi Kiếp lên Nguyên Anh rồi!',
-      'Chào các đạo hữu mới vào môn phái nhé.',
-    ],
+    offsetFromSafe: { x: -128, y: -16 },
+    offsetFromFarm: { x: 0, y: 0 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Đài phun linh khí trước Tàng Kinh Các hồi tu vi nhanh quá.',
+        'Hồ sen ở Thanh Vân Trấn thật thanh tịnh~',
+        'Chào các đạo hữu mới vào môn phái nhé.',
+      ],
+      huyen_bang_coc: [
+        'Tuyết rơi ở Huyền Băng Cốc đẹp quá, tọa thiền tĩnh tâm thật tuyệt~',
+        'Nhớ giữ ấm linh lực trước khi đấu Băng Phượng nhé các đạo hữu!',
+        'Linh Chu đỗ ngay Bến Tuyết Cảng phía Tây để về Thanh Vân Châu đấy.',
+      ],
+    },
   },
   {
     id: 'bot_3',
@@ -74,12 +93,20 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     realmLevel: 2,
     robeTheme: 'crimson',
     role: 'boss_hunter',
-    home: { x: 2150, y: 1360 },
-    phrases: [
-      'Ai dám bật Đồ Sát lên Cổ Kiếm Đàn tỷ thí không?',
-      'Huyết Ma Long hôm nay rớt nhiều Linh Thạch đấy!',
-      'Tránh xa phạm vi vòng đỏ của Boss ra anh em!',
-    ],
+    offsetFromSafe: { x: 140, y: -40 },
+    offsetFromFarm: { x: -240, y: -80 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Ai dám bật Đồ Sát lên Cổ Kiếm Đàn tỷ thí không?',
+        'Huyết Ma Long hôm nay rớt nhiều Linh Thạch đấy!',
+        'Tránh xa phạm vi vòng đỏ của Boss ra anh em!',
+      ],
+      huyen_bang_coc: [
+        'Hàn khí của Băng Phượng rát thật, bật Thái Cực Kiếm Vực lên anh em!',
+        'Băng Lang vùng này rớt nhiều Linh Thạch hơn Rừng Trúc hẳn!',
+        'Ai dám tỷ thí Đồ Sát giữa tuyết nguyên không?',
+      ],
+    },
   },
   {
     id: 'bot_4',
@@ -87,12 +114,20 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     realmLevel: 1,
     robeTheme: 'emerald',
     role: 'farmer',
-    home: { x: 2180, y: 1520 },
-    phrases: [
-      'Rừng Trúc yêu thú đông thật, farm Linh Thạch cực sướng.',
-      'Nhớ ghé Linh Dược Tiên Cô mua Hồi Xuân Đan trước khi đánh Boss.',
-      'Ngự Kiếm Truy Hồn dọn quái quá mượt!',
-    ],
+    offsetFromSafe: { x: 160, y: 70 },
+    offsetFromFarm: { x: -160, y: 90 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Rừng Trúc mở rộng ra nhiều bãi quái farm sướng thật!',
+        'Nhớ ghé Linh Dược Tiên Các mua Hồi Xuân Đan trước khi đánh Boss.',
+        'Ngự Kiếm Truy Hồn dọn quái quá mượt!',
+      ],
+      huyen_bang_coc: [
+        'Đàn Băng Lang ở Băng Lâm Tuyết Nguyên đông thật, farm tu vi nhanh quá!',
+        'Hàn Băng Tinh Khôi hơi trâu, dùng Lôi Độn khóa chân rồi xả chiêu nhé.',
+        'Bến Linh Chu ở ngay phía Tây nếu cần quay về Thanh Vân Châu.',
+      ],
+    },
   },
   {
     id: 'bot_5',
@@ -100,12 +135,20 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     realmLevel: 2,
     robeTheme: 'amber',
     role: 'farmer',
-    home: { x: 2660, y: 1380 },
-    phrases: [
-      'Lôi Độn khóa chân yêu thú rồi xả chiêu là xong!',
-      'Kiếm Khôi phía Đông rớt nhiều tu vi lắm anh em.',
-      'Lên Cổ Kiếm Đàn hợp lực trảm Yêu Vương nào!',
-    ],
+    offsetFromSafe: { x: 90, y: 120 },
+    offsetFromFarm: { x: 180, y: -60 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Cổng Sơn Môn Thanh Vân Trấn nhìn uy nghi thật sự!',
+        'Kiếm Khôi phía Đông rớt nhiều tu vi lắm anh em.',
+        'Lên Cổ Kiếm Đàn hợp lực trảm Yêu Vương nào!',
+      ],
+      huyen_bang_coc: [
+        'Dùng Lôi Độn phá lớp băng của Hàn Băng Tinh Khôi cực đã tay!',
+        'Lên Hàn Băng Tế Đàn săn Băng Phượng nào anh em!',
+        'Cảnh tuyết ở Huyền Băng Cốc quá đỉnh!',
+      ],
+    },
   },
   {
     id: 'bot_6',
@@ -113,18 +156,27 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     realmLevel: 1,
     robeTheme: 'jade',
     role: 'meditator',
-    home: { x: 1555, y: 1410 },
-    phrases: [
-      'Ngồi tọa thiền ở quảng trường bình yên quá~',
-      'Mọi người nhớ nhận nhiệm vụ của Trưởng Lão nhé!',
-      'Chúc các đạo hữu độ kiếp thành công!',
-    ],
+    offsetFromSafe: { x: 128, y: 8 },
+    offsetFromFarm: { x: 0, y: 0 },
+    phrasesByZone: {
+      thanh_van_chau: [
+        'Ngồi tọa thiền ở quảng trường bình yên quá~',
+        'Mọi người nhớ ra Bến Linh Chu phía Tây đi thử Huyền Băng Cốc nhé!',
+        'Chúc các đạo hữu độ kiếp thành công!',
+      ],
+      huyen_bang_coc: [
+        'Huyền Băng Cốc mát lạnh, tinh thể băng phát sáng lung linh quá~',
+        'Nhớ ghé Hàn Tuyết Tiên Cô mua đan dược trước khi săn Băng Phượng nha!',
+        'Lên Linh Chu về Thanh Vân Trấn lúc nào cũng tiện!',
+      ],
+    },
   },
 ];
 
 interface BotBrain {
   cfg: SimulatedBotConfig;
   state: RemotePlayerState;
+  home: Vec2;
   waypoint: Vec2;
   aiTimer: number;
   skillCooldown: number;
@@ -137,18 +189,60 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
   private chatSeq = 1;
   private skillSeq = 1;
   private wasBossAlive = false;
+  private currentZoneId: PlayableZoneId = 'thanh_van_chau';
 
   public connect(_localPlayerId: string, _localPlayerName: string): void {
+    this.currentZoneId = 'thanh_van_chau';
+    this.spawnBotsForZone('thanh_van_chau');
+
+    this.chatHistory = [];
+    this.broadcastSystem(
+      'system',
+      'Chào mừng đến Thanh Vân Châu! Có 6 tu sĩ trực tuyến · Bến Linh Chu ở phía Tây.'
+    );
+    this.pushChat(
+      'Tiểu Linh Nhi',
+      'Trúc Cơ',
+      'world',
+      'Chào đạo hữu mới tới Thanh Vân Trấn! Ra Bến Linh Chu phía Tây bay sang Huyền Băng Cốc thử nhé~',
+      '#5eead4'
+    );
+    this.pushChat(
+      'Bạch Vân Kiếm Tôn',
+      'Nguyên Anh',
+      'world',
+      'Huyết Ma Long đang hiện thế tại Cổ Kiếm Đàn phía Bắc, anh em lên đánh Boss!',
+      '#7dd3fc'
+    );
+  }
+
+  public switchZone(zoneId: PlayableZoneId): void {
+    this.currentZoneId = zoneId;
+    this.wasBossAlive = false;
+    this.spawnBotsForZone(zoneId);
+    const cfg = getZoneConfig(zoneId);
+    this.broadcastSystem(
+      'system',
+      `Linh Chu đã cập bến ${cfg.name} (${cfg.realmTier}). Có 6 đạo hữu đang tu luyện tại đây.`
+    );
+  }
+
+  private spawnBotsForZone(zoneId: PlayableZoneId): void {
+    const zc = getZoneConfig(zoneId);
     this.bots = SIMULATED_BOTS.map((cfg, idx) => {
       const realm = getRealmConfig(cfg.realmLevel);
       const maxHp = 220 + realm.maxHpBonus;
+      const home =
+        cfg.role === 'farmer'
+          ? { x: zc.farmCenter.x + cfg.offsetFromFarm.x, y: zc.farmCenter.y + cfg.offsetFromFarm.y }
+          : { x: zc.safeCenter.x + cfg.offsetFromSafe.x, y: zc.safeCenter.y + cfg.offsetFromSafe.y };
       const state: RemotePlayerState = {
         id: cfg.id,
         name: cfg.name,
         realmLevel: cfg.realmLevel,
         robeTheme: cfg.robeTheme,
-        x: cfg.home.x,
-        y: cfg.home.y,
+        x: home.x,
+        y: home.y,
         vx: 0,
         vy: 0,
         facing: 'down',
@@ -166,32 +260,13 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       return {
         cfg,
         state,
-        waypoint: { ...cfg.home },
+        home,
+        waypoint: { ...home },
         aiTimer: 1.5 + idx * 0.7,
         skillCooldown: 2 + idx * 0.6,
-        chatCooldown: 4 + idx * 3.5,
+        chatCooldown: 5 + idx * 3.5,
       };
     });
-
-    this.chatHistory = [];
-    this.broadcastSystem(
-      'system',
-      'Chào mừng đến Thanh Vân Giới! Có 6 tu sĩ trực tuyến đang cùng tu luyện.'
-    );
-    this.pushChat(
-      'Tiểu Linh Nhi',
-      'Trúc Cơ',
-      'world',
-      'Chào đạo hữu mới tới Thanh Vân Trấn! Gặp Trưởng Lão nhận nhiệm vụ nhé~',
-      '#5eead4'
-    );
-    this.pushChat(
-      'Bạch Vân Kiếm Tôn',
-      'Nguyên Anh',
-      'world',
-      'Huyết Ma Long đang hiện thế tại Cổ Kiếm Đàn phía Bắc, anh em lên đánh Boss!',
-      '#7dd3fc'
-    );
   }
 
   public disconnect(): void {
@@ -199,8 +274,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
   }
 
   public pushLocalState(_payload: LocalPlayerSyncPayload): void {
-    // In a Firebase Realtime Database transport, this throttles & writes
-    // to `/worlds/thanh_van/players/{uid}`. No-op in local simulation.
+    // Firebase Realtime Database hook point (`/zones/{zoneId}/players/{uid}`).
   }
 
   public broadcastChat(sender: string, senderRealm: string, text: string): void {
@@ -228,17 +302,19 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       bot.state.respawnTimer = 8;
       bot.state.chatBubble = 'Đạo hữu kiếm pháp cao cường!';
       bot.state.chatBubbleTimer = 3;
-      this.broadcastSystem('system', `${bot.state.name} bị trọng thương và trở về Thanh Vân Trấn dưỡng thương.`);
+      const zc = getZoneConfig(this.currentZoneId);
+      this.broadcastSystem('system', `${bot.state.name} bị trọng thương và trở về khu an toàn ${zc.name}.`);
       return true;
     }
     return false;
   }
 
   public step(dt: number, ctx: WorldNetworkContext): void {
+    const zc = getZoneConfig(this.currentZoneId);
     if (ctx.bossAlive && !this.wasBossAlive) {
       const caller = this.bots[0];
       if (caller) {
-        const msg = 'Boss Thế Giới Huyết Ma Long đã hồi sinh tại Cổ Kiếm Đàn! Lên thôi anh em!';
+        const msg = `Boss ${zc.bossName.split('·')[0].trim()} đã hiện thế ở phía Bắc! Lên thôi anh em!`;
         caller.state.chatBubble = msg;
         caller.state.chatBubbleTimer = 4.2;
         this.pushChat(
@@ -267,8 +343,8 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         st.vy = 0;
         if (st.respawnTimer <= 0) {
           st.hp = st.maxHp;
-          st.x = PLAZA_CENTER.x + (i - 2.5) * 45;
-          st.y = PLAZA_CENTER.y + 65;
+          st.x = zc.safeCenter.x + (i - 2.5) * 45;
+          st.y = zc.safeCenter.y + 65;
           st.animState = 'idle';
         }
         continue;
@@ -278,10 +354,10 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       b.skillCooldown = Math.max(0, b.skillCooldown - dt);
       b.chatCooldown -= dt;
 
-      // Occasional organic world chat + overhead bubble
       if (b.chatCooldown <= 0) {
         b.chatCooldown = 14 + Math.random() * 14;
-        const phrase = b.cfg.phrases[Math.floor(Math.random() * b.cfg.phrases.length)];
+        const pool = b.cfg.phrasesByZone[this.currentZoneId];
+        const phrase = pool[Math.floor(Math.random() * pool.length)];
         st.chatBubble = phrase;
         st.chatBubbleTimer = 3.8;
         this.pushChat(
@@ -299,8 +375,6 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         );
       }
 
-      // Decide objective: Meditators mostly meditate in town (1 joins Boss when active);
-      // Boss hunters rush Cổ Kiếm Đàn whenever World Boss is alive; Farmers patrol Rừng Trúc.
       const shouldRaidBoss =
         ctx.bossAlive &&
         (b.cfg.role === 'boss_hunter' || (b.cfg.id === 'bot_5' && Math.sin(i + b.chatCooldown) > -0.2));
@@ -309,8 +383,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       if (shouldRaidBoss) {
         targetEnemy = ctx.bossPosition;
       } else if (b.cfg.role === 'farmer' || b.cfg.role === 'boss_hunter') {
-        // Pick nearest monster in Rừng Trúc
-        let bestDist = 480;
+        let bestDist = 540;
         for (const m of ctx.activeMonsters) {
           const d = Math.hypot(m.x - st.x, m.y - st.y);
           if (d < bestDist) {
@@ -321,9 +394,9 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       }
 
       if (b.cfg.role === 'meditator' && !shouldRaidBoss) {
-        const distHome = Math.hypot(b.cfg.home.x - st.x, b.cfg.home.y - st.y);
+        const distHome = Math.hypot(b.home.x - st.x, b.home.y - st.y);
         if (distHome > 24) {
-          this.moveBotToward(st, b.cfg.home.x, b.cfg.home.y, 125, dt);
+          this.moveBotToward(st, b.home.x, b.home.y, 125, dt);
         } else {
           st.vx = 0;
           st.vy = 0;
@@ -341,16 +414,14 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         const preferredDist = shouldRaidBoss ? 125 + (i % 3) * 28 : 92;
 
         if (dist > preferredDist + 30) {
-          // Route smoothly via north stone road when travelling from town to Cổ Kiếm Đàn
           let goalX = targetEnemy.x;
           let goalY = targetEnemy.y;
-          if (shouldRaidBoss && st.y > 960 && Math.abs(st.x - 1465) > 130) {
-            goalX = 1465;
-            goalY = 1040;
+          if (shouldRaidBoss && st.y > zc.bossAltarCenter.y + 420 && Math.abs(st.x - zc.bossAltarCenter.x) > 150) {
+            goalX = zc.bossAltarCenter.x;
+            goalY = zc.bossAltarCenter.y + 480;
           }
           this.moveBotToward(st, goalX, goalY, 152, dt);
         } else {
-          // Orbit / kite slightly around Boss or monster and cast flying sword skills!
           const orbitAng = Math.atan2(dy, dx) + (i % 2 === 0 ? 1.2 : -1.2);
           const strafeX = st.x + Math.cos(orbitAng) * 40;
           const strafeY = st.y + Math.sin(orbitAng) * 40;
@@ -368,13 +439,12 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
           }
         }
       } else {
-        // Patrol near Bamboo Forest farming area
         if (b.aiTimer <= 0 || Math.hypot(b.waypoint.x - st.x, b.waypoint.y - st.y) < 28) {
           b.aiTimer = 3.5 + Math.random() * 3;
-          const base = b.cfg.role === 'farmer' ? BAMBOO_FARM_CENTER : BOSS_ALTAR_CENTER;
+          const base = b.cfg.role === 'farmer' ? zc.farmCenter : zc.bossAltarCenter;
           b.waypoint = {
-            x: base.x + (Math.random() - 0.5) * 320,
-            y: base.y + (Math.random() - 0.5) * 240,
+            x: base.x + (Math.random() - 0.5) * 340,
+            y: base.y + (Math.random() - 0.5) * 260,
           };
         }
         this.moveBotToward(st, b.waypoint.x, b.waypoint.y, 120, dt);
@@ -436,10 +506,6 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
   }
 }
 
-/**
- * Facade consumed by TopDownXianxiaEngine.
- * Swap `transport` to a FirebaseRealtimeTransport later without touching game logic.
- */
 export class NetworkManager {
   private transport: INetworkTransport;
 
@@ -454,6 +520,10 @@ export class NetworkManager {
 
   public connect(localPlayerId: string, localPlayerName: string): void {
     this.transport.connect(localPlayerId, localPlayerName);
+  }
+
+  public switchZone(zoneId: PlayableZoneId): void {
+    this.transport.switchZone(zoneId);
   }
 
   public disconnect(): void {

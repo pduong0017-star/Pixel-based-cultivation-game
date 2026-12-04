@@ -20,27 +20,84 @@ import {
   getRegionAt,
   getWorldMap,
   PLAZA_CENTER,
+  resolvePropCollisions,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from './worldMap';
+import {
+  HUYEN_BANG_CONFIG,
+  IMMORTAL_ISLANDS,
+  LOWER_REALM_ZONES,
+  THANH_VAN_CONFIG,
+} from './zoneConfig';
 
-test('seamless 3200x2400 world map classifies Thanh Vân Trấn, Rừng Trúc, and Cổ Kiếm Đàn accurately', () => {
-  const map = getWorldMap();
-  assert.equal(WORLD_WIDTH, 3200);
-  assert.equal(WORLD_HEIGHT, 2400);
-  assert.ok(map.props.length > 20);
+test('expanded 4800x3616 Thanh Vân Châu classifies Bến Linh Chu, Thanh Vân Trấn, Rừng Trúc, and Cổ Kiếm Đàn accurately', () => {
+  const map = getWorldMap('thanh_van_chau');
+  assert.equal(WORLD_WIDTH, 4800);
+  assert.equal(WORLD_HEIGHT, 3616);
+  assert.equal(map.width, 4800);
+  assert.equal(map.height, 3616);
+  assert.equal(map.decals.length, map.tiles.length);
+  assert.ok(map.props.length > 60);
 
-  const town = getRegionAt(PLAZA_CENTER.x, PLAZA_CENTER.y);
+  const dock = getRegionAt(THANH_VAN_CONFIG.dockPosition.x, THANH_VAN_CONFIG.dockPosition.y, 'thanh_van_chau');
+  assert.equal(dock.id, 'ben_linh_chu');
+  assert.equal(dock.isSafeZone, true);
+
+  const town = getRegionAt(PLAZA_CENTER.x, PLAZA_CENTER.y, 'thanh_van_chau');
   assert.equal(town.id, 'thanh_van_tran');
   assert.equal(town.isSafeZone, true);
 
-  const bamboo = getRegionAt(2500, 1400);
+  const bamboo = getRegionAt(3560, 2100, 'thanh_van_chau');
   assert.equal(bamboo.id, 'rung_truc');
   assert.equal(bamboo.isSafeZone, false);
 
-  const altar = getRegionAt(BOSS_ALTAR_CENTER.x, BOSS_ALTAR_CENTER.y);
+  const altar = getRegionAt(BOSS_ALTAR_CENTER.x, BOSS_ALTAR_CENTER.y, 'thanh_van_chau');
   assert.equal(altar.id, 'co_kiem_dan');
   assert.equal(altar.isSafeZone, false);
+});
+
+test('Zone 2 Huyền Băng Cốc and World Map config expose 7 Lower Realm zones, Immortal Islands, and valid snow map regions', () => {
+  assert.equal(LOWER_REALM_ZONES.length, 7);
+  assert.equal(LOWER_REALM_ZONES.filter((z) => z.unlocked).length, 2);
+  assert.equal(LOWER_REALM_ZONES[0].id, 'thanh_van_chau');
+  assert.equal(LOWER_REALM_ZONES[1].id, 'huyen_bang_coc');
+  assert.equal(LOWER_REALM_ZONES[6].id, 'dang_tien_dai');
+  assert.ok(IMMORTAL_ISLANDS.length >= 5);
+
+  const iceMap = getWorldMap('huyen_bang_coc');
+  assert.equal(iceMap.width, 3840);
+  assert.equal(iceMap.height, 2880);
+  assert.ok(iceMap.props.some((p) => p.kind === 'spirit_ship'));
+  assert.ok(iceMap.props.some((p) => p.kind === 'ice_crystal_large'));
+
+  const dock = getRegionAt(HUYEN_BANG_CONFIG.dockPosition.x, HUYEN_BANG_CONFIG.dockPosition.y, 'huyen_bang_coc');
+  assert.equal(dock.id, 'tuyet_cang');
+  assert.equal(dock.isSafeZone, true);
+
+  const snowfield = getRegionAt(2680, 1620, 'huyen_bang_coc');
+  assert.equal(snowfield.id, 'bang_lam');
+  assert.equal(snowfield.isSafeZone, false);
+
+  const iceAltar = getRegionAt(HUYEN_BANG_CONFIG.bossAltarCenter.x, HUYEN_BANG_CONFIG.bossAltarCenter.y, 'huyen_bang_coc');
+  assert.equal(iceAltar.id, 'han_bang_dan');
+  assert.equal(iceAltar.isSafeZone, false);
+});
+
+test('architectural colliders let players walk through Cổng Sơn Môn archway while blocking pavilion foundations', () => {
+  const map = getWorldMap('thanh_van_chau');
+  const gate = map.props.find((p) => p.kind === 'mountain_gate');
+  assert.ok(gate, 'expected mountain_gate prop');
+  const thruCenter = resolvePropCollisions(gate.x, gate.y, 14, map.props);
+  assert.equal(Math.round(thruCenter.x), Math.round(gate.x));
+  assert.equal(Math.round(thruCenter.y), Math.round(gate.y));
+
+  const pavilion = map.props.find((p) => p.kind === 'pavilion_alchemy');
+  assert.ok(pavilion, 'expected pavilion_alchemy prop');
+  const insidePavilion = resolvePropCollisions(pavilion.x, pavilion.y - 16, 14, map.props);
+  const pushedOut =
+    Math.abs(insidePavilion.x - pavilion.x) > 5 || Math.abs(insidePavilion.y - (pavilion.y - 16)) > 5;
+  assert.equal(pushedOut, true, 'pavilion foundation box should push characters out');
 });
 
 test('8-direction movement normalization, direction mapping, auto-aim, and Y-sorting work cleanly', () => {
@@ -99,7 +156,7 @@ test('cultivation breakthroughs, skill unlocks, upgrades, quests, and PvP safe-z
   assert.equal(quests.find((q) => q.id === 'q_meditate')?.claimed, true);
 });
 
-test('NetworkManager simulates 6 online players, reacts to World Boss, and syncs World Chat', () => {
+test('NetworkManager simulates 6 online players, reacts to World Boss, syncs World Chat, and switches zones cleanly', () => {
   const net = new NetworkManager();
   net.connect('local_player', 'Thanh Phong');
   assert.equal(net.getRemotePlayers().length, 6);
@@ -119,6 +176,14 @@ test('NetworkManager simulates 6 online players, reacts to World Boss, and syncs
   }
   const hunterAfter = net.getRemotePlayers()[0];
   assert.ok(hunterAfter.y < startY, 'boss hunter bot should move north toward Cổ Kiếm Đàn');
+
+  net.switchZone('huyen_bang_coc');
+  const botsInIce = net.getRemotePlayers();
+  assert.equal(botsInIce.length, 6);
+  assert.ok(
+    botsInIce.every((b) => b.x > 0 && b.x < HUYEN_BANG_CONFIG.width && b.y > 0 && b.y < HUYEN_BANG_CONFIG.height),
+    'all bots should reposition inside Huyền Băng Cốc bounds'
+  );
   net.disconnect();
 });
 
@@ -128,16 +193,9 @@ test('landscape rotation gating and 90-degree rotated joystick pointer mapping a
   assert.equal(shouldApplyLandscapeRotation(844, 390, true), false);
   assert.equal(shouldApplyLandscapeRotation(1280, 720, true), false);
 
-  // Unrotated identity
   assert.deepEqual(mapPointerDeltaToLocal(20, -10, false), { x: 20, y: -10 });
-
-  // Rotated +90deg clockwise:
-  // Moving finger down on portrait phone (+dy) moves East (+x) in rotated game space
   assert.deepEqual(mapPointerDeltaToLocal(0, 30, true), { x: 30, y: 0 });
-  // Moving finger up (-dy) moves West (-x)
   assert.deepEqual(mapPointerDeltaToLocal(0, -30, true), { x: -30, y: 0 });
-  // Moving finger right (+dx) moves North (-y)
   assert.deepEqual(mapPointerDeltaToLocal(30, 0, true), { x: 0, y: -30 });
-  // Moving finger left (-dx) moves South (+y)
   assert.deepEqual(mapPointerDeltaToLocal(-30, 0, true), { x: 0, y: 30 });
 });

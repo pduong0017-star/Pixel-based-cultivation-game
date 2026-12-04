@@ -55,6 +55,67 @@
   -webkit-touch-callout: none;
 }
 
+@keyframes linhchu-cloud-sweep {
+  0% {
+    transform: translate3d(28%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-42%, 0, 0);
+  }
+}
+
+@keyframes linhchu-ship-fly {
+  0% {
+    transform: translate3d(-110%, 6px, 0) scale(0.92);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(0%, -6px, 0) scale(1.04);
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(120%, -14px, 0) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes linhchu-fade-stage {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  74% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-linhchu-stage {
+  animation: linhchu-fade-stage 1.55s ease-in-out forwards;
+}
+
+.animate-linhchu-cloud-fast {
+  animation: linhchu-cloud-sweep 1.55s linear forwards;
+}
+
+.animate-linhchu-cloud-mid {
+  animation: linhchu-cloud-sweep 1.95s linear forwards;
+}
+
+.animate-linhchu-ship {
+  animation: linhchu-ship-fly 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

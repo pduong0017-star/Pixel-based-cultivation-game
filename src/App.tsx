@@ -2,14 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionButtons } from './components/ActionButtons';
 import { GameHud } from './components/GameHud';
 import { GameModals } from './components/GameModals';
+import { LinhChuTransition } from './components/LinhChuTransition';
 import { NpcModal } from './components/NpcModal';
 import { TitleScreen } from './components/TitleScreen';
 import { VirtualJoystick } from './components/VirtualJoystick';
+import { WorldMapModal } from './components/WorldMapModal';
 import { TopDownXianxiaEngine } from './game/engine';
 import { shouldApplyLandscapeRotation } from './game/rules';
-import type { HudSnapshot, SkillId, UpgradeId } from './game/types';
+import type { HudSnapshot, PlayableZoneId, SkillId, UpgradeId } from './game/types';
+import { getZoneConfig } from './game/zoneConfig';
 
 const LANDSCAPE_PREF_KEY = 'kiem_dao_force_landscape_v1';
+
+interface TravelOverlayState {
+  targetZone: PlayableZoneId;
+  targetName: string;
+  targetTier: string;
+}
 
 function readInitialForceLandscape(): boolean {
   if (typeof window === 'undefined') return true;
@@ -47,10 +56,12 @@ async function tryLockHardwareLandscape(): Promise<void> {
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<TopDownXianxiaEngine | null>(null);
+  const travelTimersRef = useRef<number[]>([]);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [forceLandscape, setForceLandscape] = useState<boolean>(readInitialForceLandscape);
   const [viewport, setViewport] = useState(readViewportSize);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [travelState, setTravelState] = useState<TravelOverlayState | null>(null);
 
   useEffect(() => {
     const updateViewport = () => setViewport(readViewportSize());
@@ -87,6 +98,10 @@ export default function App() {
     }
 
     return () => {
+      for (const timerId of travelTimersRef.current) {
+        window.clearTimeout(timerId);
+      }
+      travelTimersRef.current = [];
       engine.destroy();
       engineRef.current = null;
     };
@@ -137,6 +152,31 @@ export default function App() {
     }
   }, []);
 
+  const handleDepartZone = useCallback((targetZone: PlayableZoneId) => {
+    const cfg = getZoneConfig(targetZone);
+    for (const timerId of travelTimersRef.current) {
+      window.clearTimeout(timerId);
+    }
+    travelTimersRef.current = [];
+
+    engineRef.current?.closeWorldMap();
+    setTravelState({
+      targetZone,
+      targetName: cfg.name,
+      targetTier: cfg.realmTier,
+    });
+
+    const swapTimer = window.setTimeout(() => {
+      engineRef.current?.travelToZone(targetZone, true);
+    }, 740);
+    const finishTimer = window.setTimeout(() => {
+      setTravelState(null);
+      travelTimersRef.current = [];
+    }, 1560);
+
+    travelTimersRef.current = [swapTimer, finishTimer];
+  }, []);
+
   const handleStart = (fresh: boolean) => {
     if (forceLandscape && viewport.height > viewport.width) {
       void tryLockHardwareLandscape();
@@ -157,6 +197,8 @@ export default function App() {
   const handleBreakthrough = () => engineRef.current?.triggerBreakthrough();
   const handleInteractNpc = () => engineRef.current?.interactNearbyNpc();
   const handleOpenShop = () => engineRef.current?.openMerchantShop();
+  const handleOpenWorldMap = () => engineRef.current?.openWorldMap();
+  const handleCloseWorldMap = () => engineRef.current?.closeWorldMap();
   const handleClaimQuest = (questId: string) => engineRef.current?.claimQuest(questId);
   const handleBuyUpgrade = (id: UpgradeId) => engineRef.current?.buyUpgrade(id);
   const handleBuyPill = (kind: 'hp' | 'mp') => engineRef.current?.buyPill(kind);
@@ -203,7 +245,7 @@ export default function App() {
           />
         )}
 
-        {/* Landscape MMORPG HUD (Top-Left Vitals+Chat, Top-Center Boss, Top-Right Minimap+PvP) */}
+        {/* Landscape MMORPG HUD (Top-Left Vitals+Chat, Top-Center Boss, Top-Right Minimap+WorldMap+PvP) */}
         {hud && hud.phase !== 'title' && (
           <GameHud
             hud={hud}
@@ -213,6 +255,7 @@ export default function App() {
             onSendChat={handleSendChat}
             onUsePill={handleUsePill}
             onOpenShop={handleOpenShop}
+            onOpenWorldMap={handleOpenWorldMap}
             onToggleLandscape={handleToggleLandscape}
             onToggleFullscreen={handleToggleFullscreen}
             onToggleMute={handleToggleMute}
@@ -221,7 +264,7 @@ export default function App() {
         )}
 
         {/* Bottom Multi-Touch Landscape Controls (Left: 8-Dir Joystick, Right: Skill Arc) */}
-        {hud && hud.phase === 'playing' && (
+        {hud && hud.phase === 'playing' && !travelState && (
           <div
             data-testid="touch-controls"
             className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between px-4 pb-3 sm:px-6 sm:pb-4"
@@ -240,6 +283,7 @@ export default function App() {
               onMeditate={handleMeditate}
               onBreakthrough={handleBreakthrough}
               onInteractNpc={handleInteractNpc}
+              onOpenWorldMap={handleOpenWorldMap}
             />
           </div>
         )}
@@ -255,6 +299,15 @@ export default function App() {
           />
         )}
 
+        {/* World Map Modal (Hạ Giới 7 Khu Vực & Tiên Giới) */}
+        {hud && hud.phase === 'world_map' && (
+          <WorldMapModal
+            hud={hud}
+            onClose={handleCloseWorldMap}
+            onDepartZone={handleDepartZone}
+          />
+        )}
+
         {/* Pause & Defeat Modals */}
         {hud && (hud.phase === 'paused' || hud.phase === 'gameover') && (
           <GameModals
@@ -263,6 +316,14 @@ export default function App() {
             onRevive={handleRevive}
             onRestartFresh={() => handleStart(true)}
             onReturnToTitle={handleReturnToTitle}
+          />
+        )}
+
+        {/* 1.5s Linh Chu Cloud-Sea Travel Cutscene */}
+        {travelState && (
+          <LinhChuTransition
+            targetName={travelState.targetName}
+            targetTier={travelState.targetTier}
           />
         )}
       </main>

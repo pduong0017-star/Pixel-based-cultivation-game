@@ -36,6 +36,7 @@ import {
   WORLD_BOSS_RESPAWN_SECONDS,
 } from './rules';
 import type {
+  AmbientParticleTheme,
   AnimState,
   CombatMode,
   Direction4,
@@ -44,6 +45,7 @@ import type {
   HudSnapshot,
   MinimapDot,
   NpcRole,
+  PlayableZoneId,
   QuestProgress,
   RemotePlayerState,
   SkillId,
@@ -54,22 +56,16 @@ import type {
 } from './types';
 import { drawSealingChains, drawTaijiGroundDomain, TopDownVfx } from './vfx';
 import {
-  BOSS_ALTAR_CENTER,
   getRegionAt,
   getWorldMap,
   isPointBlockedByTerrain,
-  MAP_COLS,
-  MAP_ROWS,
-  MONSTER_SPAWNS,
-  PLAZA_CENTER,
   resolvePropCollisions,
+  TILE_CLOUD_WATER,
   TILE_SIZE,
   TILE_WATER,
-  WORLD_HEIGHT,
-  WORLD_NPCS,
-  WORLD_WIDTH,
   type WorldMapData,
 } from './worldMap';
+import { getZoneConfig, type PlayableZoneConfig } from './zoneConfig';
 
 interface LocalPlayer {
   name: string;
@@ -235,17 +231,27 @@ export class TopDownXianxiaEngine {
   private bannerTone: 'jade' | 'gold' | 'crimson' | 'violet' = 'jade';
   private bannerTimer = 0;
 
-  // Entities
+  // Entities & Active Zone
+  private zoneId: PlayableZoneId = 'thanh_van_chau';
+  private zoneConfig: PlayableZoneConfig = getZoneConfig('thanh_van_chau');
   private player: LocalPlayer;
   private enemies: WorldEnemy[] = [];
   private projectiles: HomingProjectile[] = [];
   private drops: LootDrop[] = [];
   private nextId = 1;
+  private ambientParticles: Array<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    size: number;
+    phase: number;
+    alpha: number;
+  }> = [];
 
   constructor(container: HTMLElement, onHudUpdate: (snapshot: HudSnapshot) => void) {
     this.container = container;
     this.onHudUpdate = onHudUpdate;
-    this.map = getWorldMap();
     this.sprites = getTopDownSpriteBank();
     this.audio = new XianxiaAudio();
     this.vfx = new TopDownVfx();
@@ -255,6 +261,9 @@ export class TopDownXianxiaEngine {
     this.hasSavedProgress = saved !== null;
     if (saved) this.applySave(saved);
 
+    this.zoneConfig = getZoneConfig(this.zoneId);
+    this.map = getWorldMap(this.zoneId);
+
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'w-full h-full block pixel-canvas';
     this.canvas.setAttribute('data-testid', 'game-canvas');
@@ -262,8 +271,12 @@ export class TopDownXianxiaEngine {
     this.ctx = this.canvas.getContext('2d')!;
 
     this.player = this.createPlayer();
+    this.initAmbientParticles();
     this.spawnAllWorldEnemies();
     this.network.connect('local_player', this.player.name);
+    if (this.zoneId !== 'thanh_van_chau') {
+      this.network.switchZone(this.zoneId);
+    }
 
     this.handleResize();
     this.snapCameraToPlayer();
@@ -278,6 +291,21 @@ export class TopDownXianxiaEngine {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  private initAmbientParticles(): void {
+    this.ambientParticles = [];
+    for (let i = 0; i < 38; i++) {
+      this.ambientParticles.push({
+        x: Math.random() * 960,
+        y: Math.random() * 540,
+        vx: (Math.random() - 0.5) * 18,
+        vy: 10 + Math.random() * 18,
+        size: 1.5 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.5,
+      });
+    }
+  }
+
   private applySave(data: ReturnType<typeof createDefaultSave>): void {
     this.realmLevel = data.realmLevel;
     this.tuVi = data.tuVi;
@@ -287,6 +315,7 @@ export class TopDownXianxiaEngine {
     this.upgrades = { ...data.upgrades };
     this.monstersSlain = data.monstersSlain;
     this.quests = createInitialQuests(data.claimedQuestIds);
+    this.zoneId = data.zoneId === 'huyen_bang_coc' ? 'huyen_bang_coc' : 'thanh_van_chau';
   }
 
   private persist(): void {
@@ -300,6 +329,7 @@ export class TopDownXianxiaEngine {
       upgrades: { ...this.upgrades },
       monstersSlain: this.monstersSlain,
       claimedQuestIds: this.quests.filter((q) => q.claimed).map((q) => q.id),
+      zoneId: this.zoneId,
     });
   }
 
@@ -307,8 +337,8 @@ export class TopDownXianxiaEngine {
     const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
     return {
       name: 'Thanh Phong',
-      x: PLAZA_CENTER.x,
-      y: PLAZA_CENTER.y + 84,
+      x: this.zoneConfig.playerSpawnAtTown.x,
+      y: this.zoneConfig.playerSpawnAtTown.y,
       vx: 0,
       vy: 0,
       facing: 'down',
@@ -343,7 +373,7 @@ export class TopDownXianxiaEngine {
 
   private spawnAllWorldEnemies(): void {
     this.enemies = [];
-    for (const sp of MONSTER_SPAWNS) {
+    for (const sp of this.zoneConfig.monsterSpawns) {
       const st = getEnemyStats(sp.kind);
       this.enemies.push({
         id: sp.id,
@@ -382,18 +412,19 @@ export class TopDownXianxiaEngine {
       });
     }
 
-    // Spawn World Boss: Huyết Ma Long at Cổ Kiếm Đàn!
-    const bossStats = getEnemyStats('world_boss');
+    // Spawn Zone World Boss (Huyết Ma Long in Thanh Vân Châu / Băng Phượng in Huyền Băng Cốc!)
+    const bossStats = getEnemyStats(this.zoneConfig.bossKind);
+    const altar = this.zoneConfig.bossAltarCenter;
     this.enemies.push({
-      id: 'world_boss_main',
-      kind: 'world_boss',
-      name: 'Huyết Ma Long',
+      id: `${this.zoneConfig.id}_boss_main`,
+      kind: this.zoneConfig.bossKind,
+      name: this.zoneConfig.bossName.split('·')[0].trim(),
       isBoss: true,
-      homeX: BOSS_ALTAR_CENTER.x,
-      homeY: BOSS_ALTAR_CENTER.y,
-      patrolRadius: 90,
-      x: BOSS_ALTAR_CENTER.x,
-      y: BOSS_ALTAR_CENTER.y,
+      homeX: altar.x,
+      homeY: altar.y,
+      patrolRadius: 95,
+      x: altar.x,
+      y: altar.y,
       vx: 0,
       vy: 0,
       facing: 'down',
@@ -412,11 +443,11 @@ export class TopDownXianxiaEngine {
       stunTimer: 0,
       attackCooldown: 1.8,
       windupTimer: 0,
-      windupTargetX: BOSS_ALTAR_CENTER.x,
-      windupTargetY: BOSS_ALTAR_CENTER.y,
+      windupTargetX: altar.x,
+      windupTargetY: altar.y,
       windupRadius: 0,
-      patrolTargetX: BOSS_ALTAR_CENTER.x,
-      patrolTargetY: BOSS_ALTAR_CENTER.y,
+      patrolTargetX: altar.x,
+      patrolTargetY: altar.y,
       patrolWait: 1,
     });
   }
@@ -442,11 +473,11 @@ export class TopDownXianxiaEngine {
   private snapCameraToPlayer(): void {
     this.cameraX = Math.max(
       0,
-      Math.min(WORLD_WIDTH - this.viewW, this.player.x - this.viewW * 0.5)
+      Math.min(this.map.width - this.viewW, this.player.x - this.viewW * 0.5)
     );
     this.cameraY = Math.max(
       0,
-      Math.min(WORLD_HEIGHT - this.viewH, this.player.y - this.viewH * 0.5)
+      Math.min(this.map.height - this.viewH, this.player.y - this.viewH * 0.5)
     );
   }
 
@@ -496,7 +527,69 @@ export class TopDownXianxiaEngine {
 
     this.phase = 'playing';
     this.syncBodyState();
-    this.showBanner('THANH VÂN TRẤN', 'Khu An Toàn · Gặp Trưởng Lão hoặc ra Rừng Trúc phía Đông', 'jade', 3.0);
+    this.showBanner(
+      this.zoneConfig.name.toUpperCase(),
+      this.zoneConfig.subtitle,
+      this.zoneId === 'huyen_bang_coc' ? 'violet' : 'jade',
+      3.0
+    );
+    this.persist();
+    this.audio.playBreakthrough();
+    this.emitHud(true);
+  }
+
+  public openWorldMap(): void {
+    if (this.phase !== 'playing' && this.phase !== 'paused' && this.phase !== 'npc') return;
+    this.joyX = 0;
+    this.joyY = 0;
+    this.activeNpcRole = null;
+    this.phase = 'world_map';
+    this.syncBodyState();
+    this.emitHud(true);
+  }
+
+  public closeWorldMap(): void {
+    if (this.phase !== 'world_map') return;
+    this.phase = 'playing';
+    this.syncBodyState();
+    this.emitHud(true);
+  }
+
+  public travelToZone(targetZone: PlayableZoneId, spawnAtDock = true): void {
+    this.zoneId = targetZone;
+    this.zoneConfig = getZoneConfig(targetZone);
+    this.map = getWorldMap(targetZone);
+
+    this.joyX = 0;
+    this.joyY = 0;
+    this.projectiles = [];
+    this.drops = [];
+    this.vfx.clear();
+    this.botLastSkillSeqSeen.clear();
+    this.bossDamageByPlayer = 0;
+    this.activeNpcRole = null;
+
+    const spawn = spawnAtDock ? this.zoneConfig.playerSpawnAtDock : this.zoneConfig.playerSpawnAtTown;
+    this.player.x = spawn.x;
+    this.player.y = spawn.y;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.facing = 'right';
+    this.player.animState = 'idle';
+    this.player.invulnTimer = 1.8;
+
+    this.spawnAllWorldEnemies();
+    this.network.switchZone(targetZone);
+    this.snapCameraToPlayer();
+
+    this.phase = 'playing';
+    this.syncBodyState();
+    this.showBanner(
+      this.zoneConfig.name.toUpperCase(),
+      `Linh Chu đã cập bến · ${this.zoneConfig.subtitle}`,
+      targetZone === 'huyen_bang_coc' ? 'violet' : 'jade',
+      3.2
+    );
     this.persist();
     this.audio.playBreakthrough();
     this.emitHud(true);
@@ -508,8 +601,8 @@ export class TopDownXianxiaEngine {
     this.player.maxHp = derived.maxHp;
     this.player.mp = derived.maxMp;
     this.player.maxMp = derived.maxMp;
-    this.player.x = PLAZA_CENTER.x;
-    this.player.y = PLAZA_CENTER.y + 84;
+    this.player.x = this.zoneConfig.playerSpawnAtTown.x;
+    this.player.y = this.zoneConfig.playerSpawnAtTown.y;
     this.player.animState = 'idle';
     this.player.invulnTimer = 2.0;
     this.snapCameraToPlayer();
@@ -529,7 +622,7 @@ export class TopDownXianxiaEngine {
   }
 
   public resumeGame(): void {
-    if (this.phase !== 'paused' && this.phase !== 'npc') return;
+    if (this.phase !== 'paused' && this.phase !== 'npc' && this.phase !== 'world_map') return;
     this.activeNpcRole = null;
     this.phase = 'playing';
     this.syncBodyState();
@@ -541,8 +634,8 @@ export class TopDownXianxiaEngine {
     this.joyY = 0;
     this.activeNpcRole = null;
     this.phase = 'title';
-    this.player.x = PLAZA_CENTER.x;
-    this.player.y = PLAZA_CENTER.y + 72;
+    this.player.x = this.zoneConfig.playerSpawnAtTown.x;
+    this.player.y = this.zoneConfig.playerSpawnAtTown.y;
     this.snapCameraToPlayer();
     this.syncBodyState();
     this.emitHud(true);
@@ -832,6 +925,10 @@ export class TopDownXianxiaEngine {
     if (this.phase !== 'playing') return;
     const npc = this.findNearbyNpc();
     if (!npc) return;
+    if (npc.role === 'boatman') {
+      this.openWorldMap();
+      return;
+    }
     this.joyX = 0;
     this.joyY = 0;
     this.activeNpcRole = npc.role;
@@ -932,15 +1029,19 @@ export class TopDownXianxiaEngine {
   private loop = (ts: number): void => {
     const dt = clampDt((ts - this.lastTimestamp) / 1000);
     this.lastTimestamp = ts;
-    this.worldTime += dt;
 
-    if (this.phase === 'title') {
-      this.updateTitleAmbient(dt);
-    } else if (this.phase === 'playing') {
-      this.updatePlaying(dt);
+    const isStaticModal =
+      this.phase === 'world_map' || this.phase === 'paused' || this.phase === 'npc';
+
+    if (!isStaticModal) {
+      this.worldTime += dt;
+      if (this.phase === 'title') {
+        this.updateTitleAmbient(dt);
+      } else if (this.phase === 'playing') {
+        this.updatePlaying(dt);
+      }
+      this.render();
     }
-
-    this.render();
 
     if (this.phase === 'playing') {
       this.hudEmitAccum += dt;
@@ -957,23 +1058,51 @@ export class TopDownXianxiaEngine {
     const boss = this.enemies.find((e) => e.isBoss);
     this.network.update(dt, {
       bossAlive: Boolean(boss?.alive),
-      bossPosition: boss ? { x: boss.x, y: boss.y } : BOSS_ALTAR_CENTER,
+      bossPosition: boss ? { x: boss.x, y: boss.y } : this.zoneConfig.bossAltarCenter,
       activeMonsters: [],
     });
+    this.updateAmbientParticles(dt, this.zoneConfig.defaultAmbient);
     this.cameraX = Math.max(
       0,
       Math.min(
-        WORLD_WIDTH - this.viewW,
-        PLAZA_CENTER.x - this.viewW * 0.5 + Math.sin(this.worldTime * 0.35) * 45
+        this.map.width - this.viewW,
+        this.zoneConfig.safeCenter.x - this.viewW * 0.5 + Math.sin(this.worldTime * 0.35) * 55
       )
     );
     this.cameraY = Math.max(
       0,
       Math.min(
-        WORLD_HEIGHT - this.viewH,
-        PLAZA_CENTER.y - this.viewH * 0.5 + Math.cos(this.worldTime * 0.28) * 22
+        this.map.height - this.viewH,
+        this.zoneConfig.safeCenter.y - 35 - this.viewH * 0.5 + Math.cos(this.worldTime * 0.28) * 26
       )
     );
+  }
+
+  private updateAmbientParticles(dt: number, theme: AmbientParticleTheme): void {
+    const w = this.viewW || 844;
+    const h = this.viewH || 420;
+    for (let i = 0; i < this.ambientParticles.length; i++) {
+      const pt = this.ambientParticles[i];
+      pt.phase += dt * 2.1;
+      if (theme === 'petals') {
+        pt.x += (12 + Math.sin(pt.phase) * 10) * dt;
+        pt.y += (14 + Math.cos(pt.phase * 0.7) * 5) * dt;
+      } else if (theme === 'bamboo') {
+        pt.x -= (32 + Math.sin(pt.phase) * 8) * dt;
+        pt.y += (26 + Math.cos(pt.phase) * 6) * dt;
+      } else if (theme === 'embers') {
+        pt.x += Math.sin(pt.phase * 1.4) * 14 * dt;
+        pt.y -= (22 + (i % 5) * 4) * dt;
+      } else {
+        // snow
+        pt.x += (-14 + Math.sin(pt.phase) * 12) * dt;
+        pt.y += (28 + (i % 4) * 6) * dt;
+      }
+      if (pt.x < -12) pt.x = w + 10;
+      if (pt.x > w + 12) pt.x = -10;
+      if (pt.y < -12) pt.y = h + 10;
+      if (pt.y > h + 12) pt.y = -10;
+    }
   }
 
   private updatePlaying(dt: number): void {
@@ -1001,6 +1130,8 @@ export class TopDownXianxiaEngine {
     this.updateProjectiles(dt);
     this.updateDrops(dt);
     this.vfx.update(dt);
+    const pRegion = getRegionAt(this.player.x, this.player.y, this.zoneId);
+    this.updateAmbientParticles(dt, pRegion.ambient);
   }
 
   private updateLocalPlayer(dt: number): void {
@@ -1023,8 +1154,8 @@ export class TopDownXianxiaEngine {
       if (p.chatBubbleTimer <= 0) p.chatBubble = null;
     }
 
-    // Passive MP regen + Safe-zone Qi Fountain bonus regen!
-    const nearFountain = Math.hypot(p.x - PLAZA_CENTER.x, p.y - PLAZA_CENTER.y) < 150;
+    // Passive MP regen + Safe-zone Qi Fountain / Ice Spire bonus regen!
+    const nearFountain = Math.hypot(p.x - this.zoneConfig.safeCenter.x, p.y - this.zoneConfig.safeCenter.y) < 160;
     p.mp = Math.min(p.maxMp, p.mp + (derived.mpRegenPerSec + (nearFountain ? 10 : 0)) * dt);
     if (nearFountain) {
       p.hp = Math.min(p.maxHp, p.hp + 12 * dt);
@@ -1255,11 +1386,11 @@ export class TopDownXianxiaEngine {
   private updateCamera(dt: number): void {
     const targetX = Math.max(
       0,
-      Math.min(WORLD_WIDTH - this.viewW, this.player.x - this.viewW * 0.5)
+      Math.min(this.map.width - this.viewW, this.player.x - this.viewW * 0.5)
     );
     const targetY = Math.max(
       0,
-      Math.min(WORLD_HEIGHT - this.viewH, this.player.y - this.viewH * 0.5)
+      Math.min(this.map.height - this.viewH, this.player.y - this.viewH * 0.5)
     );
     const lerp = Math.min(1, dt * 7.5);
     this.cameraX += (targetX - this.cameraX) * lerp;
@@ -1268,7 +1399,7 @@ export class TopDownXianxiaEngine {
 
   private updateEnemies(dt: number): void {
     const p = this.player;
-    const pRegion = getRegionAt(p.x, p.y);
+    const pRegion = getRegionAt(p.x, p.y, this.zoneId);
     const remotes = this.network.getRemotePlayers();
 
     for (const e of this.enemies) {
@@ -1285,13 +1416,13 @@ export class TopDownXianxiaEngine {
             this.bossDamageByPlayer = 0;
             this.showBanner(
               'BOSS THẾ GIỚI XUẤT HIỆN!',
-              'Huyết Ma Long đã hồi sinh tại Cổ Kiếm Đàn phía Bắc!',
+              `${this.zoneConfig.bossName} đã hồi sinh tại ${this.zoneConfig.name}!`,
               'crimson',
               3.5
             );
             this.network.announceSystem(
               'boss',
-              'Huyết Ma Long đã hồi sinh tại Cổ Kiếm Đàn! Chư vị đạo hữu mau hợp lực tiêu diệt!'
+              `${this.zoneConfig.bossName} đã hồi sinh! Chư vị đạo hữu mau hợp lực tiêu diệt!`
             );
           }
         }
@@ -1305,7 +1436,7 @@ export class TopDownXianxiaEngine {
         continue;
       }
 
-      // Active telegraph windup (crimson ground warning circle for Boss AoE!)
+      // Active telegraph windup (ground warning circle for Boss AoE!)
       if (e.windupTimer > 0) {
         e.windupTimer -= dt;
         if (e.windupTimer <= 0) {
@@ -1322,7 +1453,7 @@ export class TopDownXianxiaEngine {
 
       for (const r of remotes) {
         if (r.respawnTimer > 0) continue;
-        if (getRegionAt(r.x, r.y).isSafeZone) continue;
+        if (getRegionAt(r.x, r.y, this.zoneId).isSafeZone) continue;
         const d = Math.hypot(r.x - e.x, r.y - e.y);
         if (d < targetDist) {
           targetDist = d;
@@ -1439,7 +1570,7 @@ export class TopDownXianxiaEngine {
 
     this.network.update(dt, {
       bossAlive: Boolean(boss?.alive),
-      bossPosition: boss ? { x: boss.x, y: boss.y } : BOSS_ALTAR_CENTER,
+      bossPosition: boss ? { x: boss.x, y: boss.y } : this.zoneConfig.bossAltarCenter,
       activeMonsters,
     });
 
@@ -1667,7 +1798,7 @@ export class TopDownXianxiaEngine {
           );
           this.network.announceSystem(
             'boss',
-            `Chư vị tu sĩ đã hợp lực tiêu diệt Huyết Ma Long! Yêu Vương sẽ hồi sinh sau ${WORLD_BOSS_RESPAWN_SECONDS} giây.`
+            `Chư vị tu sĩ đã hợp lực tiêu diệt ${this.zoneConfig.bossName}! Boss sẽ hồi sinh sau ${WORLD_BOSS_RESPAWN_SECONDS} giây.`
           );
           this.audio.playBreakthrough();
         }
@@ -1677,10 +1808,10 @@ export class TopDownXianxiaEngine {
   }
 
   private tryPvpMelee(aimAngle: number, reach: number, damage: number): void {
-    const pSafe = getRegionAt(this.player.x, this.player.y).isSafeZone;
+    const pSafe = getRegionAt(this.player.x, this.player.y, this.zoneId).isSafeZone;
     for (const r of this.network.getRemotePlayers()) {
       if (r.respawnTimer > 0) continue;
-      const rSafe = getRegionAt(r.x, r.y).isSafeZone;
+      const rSafe = getRegionAt(r.x, r.y, this.zoneId).isSafeZone;
       if (!canAttackRemotePlayer(this.combatMode, pSafe, rSafe)) continue;
       const dx = r.x - this.player.x;
       const dy = r.y - this.player.y;
@@ -1696,7 +1827,7 @@ export class TopDownXianxiaEngine {
   private damageLocalPlayer(amount: number): void {
     const p = this.player;
     if (p.invulnTimer > 0 || p.animState === 'dead' || p.animState === 'tribulation') return;
-    if (getRegionAt(p.x, p.y).isSafeZone) return;
+    if (getRegionAt(p.x, p.y, this.zoneId).isSafeZone) return;
 
     p.hp = Math.max(0, p.hp - amount);
     p.hitFlashTimer = 0.16;
@@ -1782,8 +1913,8 @@ export class TopDownXianxiaEngine {
   }
 
   private findNearbyNpc(): WorldNpc | null {
-    for (const npc of WORLD_NPCS) {
-      if (Math.hypot(npc.x - this.player.x, npc.y - this.player.y) <= 78) {
+    for (const npc of this.zoneConfig.npcs) {
+      if (Math.hypot(npc.x - this.player.x, npc.y - this.player.y) <= 84) {
         return npc;
       }
     }
@@ -1822,7 +1953,7 @@ export class TopDownXianxiaEngine {
   private render(): void {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#1b3528';
+    ctx.fillStyle = this.zoneConfig.bgColor;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     const shakeMag = this.shakeTrauma * this.shakeTrauma * 9;
@@ -1832,10 +1963,10 @@ export class TopDownXianxiaEngine {
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    // 1. Visible Tilemap Ground Pass (strictly culled to camera viewport!)
+    // 1. Visible Tilemap Ground Pass + Micro-Decals (strictly culled!)
     this.renderVisibleTiles(ctx, camX, camY);
 
-    // 2. Permanent Sacred Altar Formation on Cổ Kiếm Đàn ground
+    // 2. Permanent Sacred Altar Formation on Zone Boss Arena ground
     this.renderBossAltarFormation(ctx);
 
     // 3. Player Ultimate Thái Cực Trận ground domain
@@ -1859,11 +1990,11 @@ export class TopDownXianxiaEngine {
     // 6. Dropped Loot Orbs & Spirit Stones
     this.renderDrops(ctx);
 
-    // 7. STRICT Y-SORTING PASS (Props + NPCs + Monsters + Boss + 6 Remote Players + Local Player!)
+    // 7. STRICT Y-SORTING PASS (Architecture + Props + NPCs + Monsters + Boss + Bots + Player!)
     const drawables: DrawableItem[] = [];
-    const pad = 96;
+    const pad = 170;
 
-    // Props
+    // Props & Architecture
     for (let i = 0; i < this.map.props.length; i++) {
       const prop = this.map.props[i];
       if (
@@ -1875,16 +2006,40 @@ export class TopDownXianxiaEngine {
         continue;
       }
       const img = this.sprites.props[prop.kind];
+      const bobY = prop.kind === 'spirit_ship' ? Math.sin(this.worldTime * 2.3) * 3.5 : 0;
       drawables.push({
-        sortY: prop.y,
+        sortY: prop.y + (prop.sortYOffset ?? 0),
         draw: (c) => {
-          c.drawImage(img, Math.round(prop.x - img.width / 2), Math.round(prop.y - img.height + 6));
+          if (prop.glowColor && prop.glowRadius) {
+            c.save();
+            c.globalCompositeOperation = 'lighter';
+            const grad = c.createRadialGradient(
+              prop.x,
+              prop.y - 20 + bobY,
+              4,
+              prop.x,
+              prop.y - 20 + bobY,
+              prop.glowRadius
+            );
+            grad.addColorStop(0, prop.glowColor);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            c.fillStyle = grad;
+            c.beginPath();
+            c.arc(prop.x, prop.y - 20 + bobY, prop.glowRadius, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+          }
+          c.drawImage(
+            img,
+            Math.round(prop.x - img.width / 2),
+            Math.round(prop.y - img.height + 8 + bobY)
+          );
         },
       });
     }
 
     // NPCs
-    for (const npc of WORLD_NPCS) {
+    for (const npc of this.zoneConfig.npcs) {
       if (npc.x < camX - pad || npc.x > camX + this.viewW + pad) continue;
       drawables.push({
         sortY: npc.y,
@@ -1944,48 +2099,98 @@ export class TopDownXianxiaEngine {
     this.vfx.renderForegroundEffects(ctx, this.sprites.giantSword);
 
     ctx.restore();
+
+    // 10. Screen-Space Zone Ambient Particles (petals / bamboo leaves / embers / falling snow!)
+    const activeTheme =
+      this.phase === 'title'
+        ? this.zoneConfig.defaultAmbient
+        : getRegionAt(this.player.x, this.player.y, this.zoneId).ambient;
+    this.renderAmbientParticles(ctx, activeTheme);
+  }
+
+  private renderAmbientParticles(ctx: CanvasRenderingContext2D, theme: AmbientParticleTheme): void {
+    ctx.save();
+    for (let i = 0; i < this.ambientParticles.length; i++) {
+      const pt = this.ambientParticles[i];
+      if (theme === 'petals') {
+        const isFirefly = i % 3 === 0;
+        ctx.globalAlpha = isFirefly ? 0.45 + Math.sin(pt.phase * 2) * 0.35 : pt.alpha * 0.72;
+        ctx.fillStyle = isFirefly ? '#fef08a' : i % 2 === 0 ? '#fbcfe8' : '#f9a8d4';
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), Math.ceil(pt.size), Math.ceil(pt.size * 0.8));
+      } else if (theme === 'bamboo') {
+        ctx.globalAlpha = pt.alpha * 0.75;
+        ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#86efac';
+        ctx.save();
+        ctx.translate(Math.round(pt.x), Math.round(pt.y));
+        ctx.rotate(-0.65 + Math.sin(pt.phase) * 0.25);
+        ctx.fillRect(-3, -1, 6, 2);
+        ctx.restore();
+      } else if (theme === 'embers') {
+        ctx.globalAlpha = pt.alpha * 0.8;
+        ctx.fillStyle = i % 2 === 0 ? '#fb7185' : '#facc15';
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+      } else {
+        // snow
+        ctx.globalAlpha = pt.alpha * 0.88;
+        ctx.fillStyle = i % 3 === 0 ? '#bae6fd' : '#ffffff';
+        const s = Math.ceil(pt.size);
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), s, s);
+      }
+    }
+    ctx.restore();
   }
 
   private renderVisibleTiles(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     const startC = Math.max(0, Math.floor(camX / TILE_SIZE));
-    const endC = Math.min(MAP_COLS - 1, Math.ceil((camX + this.viewW) / TILE_SIZE));
+    const endC = Math.min(this.map.cols - 1, Math.ceil((camX + this.viewW) / TILE_SIZE));
     const startR = Math.max(0, Math.floor(camY / TILE_SIZE));
-    const endR = Math.min(MAP_ROWS - 1, Math.ceil((camY + this.viewH) / TILE_SIZE));
+    const endR = Math.min(this.map.rows - 1, Math.ceil((camY + this.viewH) / TILE_SIZE));
     const waterFrame = Math.floor(this.worldTime * 3) % 2 === 1;
+    const cloudFrame = Math.floor(this.worldTime * 2) % 2 === 1;
 
     for (let r = startR; r <= endR; r++) {
-      const rowOff = r * MAP_COLS;
+      const rowOff = r * this.map.cols;
       const py = r * TILE_SIZE;
       for (let c = startC; c <= endC; c++) {
-        const tileId = this.map.tiles[rowOff + c];
+        const idx = rowOff + c;
+        const tileId = this.map.tiles[idx];
         const img =
           tileId === TILE_WATER && waterFrame
             ? this.sprites.waterAlt
-            : this.sprites.tiles[tileId] ?? this.sprites.tiles[0];
-        ctx.drawImage(img, c * TILE_SIZE, py);
+            : tileId === TILE_CLOUD_WATER && cloudFrame
+              ? this.sprites.cloudWaterAlt
+              : this.sprites.tiles[tileId] ?? this.sprites.tiles[0];
+        const px = c * TILE_SIZE;
+        ctx.drawImage(img, px, py);
+
+        const decalId = this.map.decals[idx];
+        if (decalId > 0) {
+          const dImg = this.sprites.decals[decalId];
+          if (dImg) ctx.drawImage(dImg, px, py);
+        }
       }
     }
   }
 
   private renderBossAltarFormation(ctx: CanvasRenderingContext2D): void {
     ctx.save();
-    ctx.translate(BOSS_ALTAR_CENTER.x, BOSS_ALTAR_CENTER.y);
+    ctx.translate(this.zoneConfig.bossAltarCenter.x, this.zoneConfig.bossAltarCenter.y);
     ctx.scale(1, 0.72);
     ctx.globalAlpha = 0.42 + Math.sin(this.worldTime * 2.5) * 0.12;
-    ctx.strokeStyle = '#ef4444';
+    ctx.strokeStyle = this.zoneConfig.bossAltarColor;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, 0, 140, 0, Math.PI * 2);
+    ctx.arc(0, 0, 148, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.rotate(this.worldTime * 0.35);
-    ctx.strokeStyle = '#facc15';
+    ctx.strokeStyle = this.zoneConfig.bossAltarAccent;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const px = Math.cos(a) * 124;
-      const py = Math.sin(a) * 124;
+      const px = Math.cos(a) * 130;
+      const py = Math.sin(a) * 130;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
@@ -2319,10 +2524,12 @@ export class TopDownXianxiaEngine {
     const realm = getRealmConfig(this.realmLevel);
     const nextRealm = getNextRealmConfig(this.realmLevel);
     const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades);
-    const region = getRegionAt(p.x, p.y);
+    const region = getRegionAt(p.x, p.y, this.zoneId);
     const remotes = this.network.getRemotePlayers();
     const boss = this.enemies.find((e) => e.isBoss);
     const lockedTarget = this.findNearestHostileEnemy(350);
+    const nearDock =
+      Math.hypot(p.x - this.zoneConfig.dockPosition.x, p.y - this.zoneConfig.dockPosition.y) <= 185;
 
     const skills: SkillSlotSnapshot[] = [
       {
@@ -2374,7 +2581,8 @@ export class TopDownXianxiaEngine {
 
     const minimapDots: MinimapDot[] = [
       { x: Math.round(p.x / 16) * 16, y: Math.round(p.y / 16) * 16, kind: 'player' },
-      ...WORLD_NPCS.map((n) => ({ x: n.x, y: n.y, kind: 'npc' as const })),
+      { x: this.zoneConfig.dockPosition.x, y: this.zoneConfig.dockPosition.y, kind: 'dock' },
+      ...this.zoneConfig.npcs.map((n) => ({ x: n.x, y: n.y, kind: 'npc' as const })),
       ...remotes
         .filter((r) => r.respawnTimer <= 0)
         .map((r) => ({ x: Math.round(r.x / 20) * 20, y: Math.round(r.y / 20) * 20, kind: 'remote' as const })),
@@ -2408,13 +2616,16 @@ export class TopDownXianxiaEngine {
       hpPills: this.hpPills,
       mpPills: this.mpPills,
       combatMode: this.combatMode,
+      zoneId: this.zoneId,
+      zoneName: this.zoneConfig.name,
       regionId: region.id,
       regionName: region.name,
       isSafeZone: region.isSafeZone,
+      nearDock,
       playerX: Math.round(p.x / 16) * 16,
       playerY: Math.round(p.y / 16) * 16,
-      worldWidth: WORLD_WIDTH,
-      worldHeight: WORLD_HEIGHT,
+      worldWidth: this.map.width,
+      worldHeight: this.map.height,
       onlineCount: remotes.length + 1,
       dashCooldown: Number(p.cdDash.toFixed(1)),
       dashMaxCooldown: SKILL_COOLDOWNS.dash,
@@ -2429,8 +2640,8 @@ export class TopDownXianxiaEngine {
       hpPillCost: HP_PILL_COST,
       mpPillCost: MP_PILL_COST,
       boss: {
-        name: boss?.name ?? 'Huyết Ma Long',
-        title: 'Thái Cổ Yêu Vương · Cổ Kiếm Đàn',
+        name: boss?.name ?? this.zoneConfig.bossName.split('·')[0].trim(),
+        title: this.zoneConfig.bossTitle,
         hp: Math.round(boss?.hp ?? 0),
         maxHp: Math.round(boss?.maxHp ?? 2600),
         alive: Boolean(boss?.alive),

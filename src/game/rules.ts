@@ -253,6 +253,39 @@ export function getEnemyStats(kind: EnemyKind): {
         stoneDrop: 95,
         radius: 32,
       };
+    case 'ice_wolf':
+      return {
+        hp: 190,
+        speed: 126,
+        damage: 21,
+        attackRange: 50,
+        aggroRange: 270,
+        tuViDrop: 34,
+        stoneDrop: 18,
+        radius: 17,
+      };
+    case 'ice_golem':
+      return {
+        hp: 290,
+        speed: 82,
+        damage: 28,
+        attackRange: 62,
+        aggroRange: 250,
+        tuViDrop: 48,
+        stoneDrop: 26,
+        radius: 20,
+      };
+    case 'ice_phoenix_boss':
+      return {
+        hp: 3400,
+        speed: 106,
+        damage: 42,
+        attackRange: 135,
+        aggroRange: 420,
+        tuViDrop: 240,
+        stoneDrop: 145,
+        radius: 34,
+      };
   }
 }
 
@@ -402,6 +435,7 @@ export function createDefaultSave(): SavedMmorpgData {
     upgrades: { flying_sword: 0, qi_meridian: 0, jade_body: 0 },
     monstersSlain: 0,
     claimedQuestIds: [],
+    zoneId: 'thanh_van_chau',
   };
 }
 
@@ -425,6 +459,7 @@ export function loadSavedProgress(): SavedMmorpgData | null {
       },
       monstersSlain: typeof parsed.monstersSlain === 'number' ? Math.max(0, parsed.monstersSlain) : 0,
       claimedQuestIds: Array.isArray(parsed.claimedQuestIds) ? parsed.claimedQuestIds : [],
+      zoneId: parsed.zoneId === 'huyen_bang_coc' ? 'huyen_bang_coc' : 'thanh_van_chau',
     };
   } catch {
     return null;
